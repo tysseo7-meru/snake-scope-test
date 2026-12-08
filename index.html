@@ -115,6 +115,7 @@
 <div id="verTag"></div>
 <div id="errLine"></div>
 <button id="boostBtn">ブースト</button>
+<button id="scopeBtn" style="position:fixed;left:20px;bottom:252px;z-index:6;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.55);background:rgba(10,40,36,.6);color:#fff;font-size:12px;">スコープ：全体（テスト）</button>
 <button id="bgmBtn" class="bgmbtn">BGM：オン</button>
 
 <div id="pi-gate">
@@ -1089,30 +1090,46 @@ function drawSnake(s, camX, camY, zoom) {
   ctx.restore();
 }
 
-// ---- SCOPE TEST: whole-arena scope view (own position + enemy positions) ----
+// ---- SCOPE TEST: scope view with enemy trails (length visible) ----
+// 'all': the whole arena. 'near': the area around the player, enlarged.
+let scopeMode = 'all';
 function drawScopeMap(zoom) {
   if (!player) return;
   const R = 76, cx = R + 14, cy = H - R - 88; // bottom-left, above the kill feed
-  const k = R / ARENA_R;
+  const range = scopeMode === 'all' ? ARENA_R : 1100;
+  const ccx = scopeMode === 'all' ? 0 : player.x;
+  const ccy = scopeMode === 'all' ? 0 : player.y;
+  const k = R / range;
+  const mx = wx => cx + (wx - ccx) * k, my = wy => cy + (wy - ccy) * k;
   ctx.save();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.29);
   ctx.fillStyle = 'rgba(10,40,36,0.55)'; ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(240,255,250,0.75)'; ctx.stroke();
   ctx.clip();
+  if (scopeMode !== 'all') { // arena boundary, when it falls inside the scope
+    ctx.beginPath(); ctx.arc(mx(0), my(0), ARENA_R * k, 0, 6.29);
+    ctx.strokeStyle = 'rgba(240,255,250,0.4)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
   const vw = (W / zoom) * k, vh = (H / zoom) * k;
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
-  ctx.strokeRect(cx + player.x * k - vw / 2, cy + player.y * k - vh / 2, vw, vh);
-  const dot = (x, y, col, r) => { ctx.beginPath(); ctx.arc(cx + x * k, cy + y * k, r, 0, 6.29); ctx.fillStyle = col; ctx.fill(); };
-  for (const s of snakes) { if (s === player || !s.alive) continue; dot(s.x, s.y, s.color || '#ccc', 3); }
-  for (const r of remoteRenderList()) { if (!r.alive) continue; dot(r.x, r.y, r.color || '#ccc', 3); }
+  ctx.strokeRect(mx(player.x) - vw / 2, my(player.y) - vh / 2, vw, vh);
+  const trail = (s, col, w) => {
+    if (!s.pts || s.pts.length < 2) {
+      ctx.beginPath(); ctx.arc(mx(s.x), my(s.y), 2.5, 0, 6.29); ctx.fillStyle = col; ctx.fill(); return;
+    }
+    ctx.beginPath();
+    for (let i = 0; i < s.pts.length; i += 4) { const q = s.pts[i]; if (i === 0) ctx.moveTo(mx(q.x), my(q.y)); else ctx.lineTo(mx(q.x), my(q.y)); }
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  };
+  for (const s of snakes) { if (s === player || !s.alive) continue; trail(s, s.color || '#ccc', 2); }
+  for (const r of remoteRenderList()) { if (!r.alive) continue; trail(r, r.color || '#ccc', 2); }
+  trail(player, '#ffffff', 2.5);
   ctx.restore();
-  const px = cx + player.x * k, py = cy + player.y * k;
+  const px = mx(player.x), py = my(player.y);
   ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(player.ang) * 11, py + Math.sin(player.ang) * 11);
   ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
   ctx.beginPath(); ctx.arc(px, py, 5, 0, 6.29); ctx.fillStyle = '#fff'; ctx.fill();
   ctx.lineWidth = 2; ctx.strokeStyle = '#111'; ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.font = '11px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('全体スコープ（テスト）', cx, cy - R - 6);
 }
 function draw() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1789,6 +1806,10 @@ applyLang();
 reshowLastErr();
 /* SCOPE TEST build: no Pi sign-in — lift the gate and play as guest. */
 document.getElementById('pi-gate').classList.add('hidden');
+document.getElementById('scopeBtn').addEventListener('click', () => {
+  scopeMode = scopeMode === 'all' ? 'near' : 'all';
+  document.getElementById('scopeBtn').textContent = scopeMode === 'all' ? 'スコープ：全体（テスト）' : 'スコープ：周辺（テスト）';
+});
 document.getElementById('verTag').textContent = 'SCOPE TEST (v' + BUILD_V + ')';
 document.getElementById('verTagStart').textContent = 'Snake Park Pi v' + BUILD_V;
 function syncVerTag() { // the fixed tag would overlap the start screen's own text, so there it hides and the in-flow copy shows instead
