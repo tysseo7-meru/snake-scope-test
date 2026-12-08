@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Snake Park</title>
+<meta name="description" content="Eat, grow, top the leaderboard. A skill snake game on Pi.">
+<meta property="og:title" content="Snake Park">
+<meta property="og:description" content="Eat, grow, top the leaderboard. A skill snake game on Pi.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://snake-app-pi.pages.dev/">
+<meta property="og:image" content="https://snake-app-pi.pages.dev/app-icon-mainnet.png">
+<meta name="twitter:card" content="summary">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-XW6DKEGMTS"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-XW6DKEGMTS');
+</script>
+
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #0b3236; }
+  body { font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; color: #eef; }
+  #game { position: fixed; inset: 0; display: block; touch-action: none; }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  #board { top: 58px; right: 10px; background: rgba(10,14,30,.62); border: 1px solid rgba(140,160,255,.25);
+           border-radius: 10px; padding: 8px 12px; font-size: 13px; line-height: 1.55; min-width: 168px; }
+  #board h4 { font-size: 12px; color: #9fb4ff; letter-spacing: .08em; margin-bottom: 2px; }
+  #board .me { color: #ffd76a; font-weight: 700; }
+  #status { left: 10px; top: 10px; background: rgba(10,14,30,.62); border: 1px solid rgba(140,160,255,.25);
+            border-radius: 10px; padding: 8px 12px; font-size: 14px; line-height: 1.5; }
+  #status b { color: #ffd76a; }
+  #feed { left: 10px; bottom: 12px; font-size: 13px; color: #cdd8ff; text-shadow: 0 1px 3px #000; line-height: 1.6; }
+  #errLine { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 99; display: none;
+             background: rgba(160,20,30,.92); color: #fff; font-size: 12px; padding: 6px 12px;
+             border-radius: 8px; max-width: 92vw; pointer-events: none; }
+  #verTag { position: fixed; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 50;
+            font-size: 11px; color: rgba(160,175,220,0.9); text-shadow: 0 1px 3px rgba(0,0,0,.8); pointer-events: none; }
+
+  #boostBtn { position: fixed; right: 18px; bottom: 22px; z-index: 6; width: 84px; height: 84px; border-radius: 50%;
+              border: 2px solid rgba(160,180,255,.5); background: rgba(40,60,140,.45); color: #dfe8ff;
+              font-size: 15px; font-weight: 700; display: none; user-select: none; -webkit-user-select: none; }
+  #boostBtn.on { background: rgba(255,180,60,.55); color: #20160a; }
+  #boostBtn { touch-action: none; }
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; align-items: center;
+            justify-content: flex-start; gap: 11px; overflow-y: auto; background: rgba(4,26,28,.80); text-align: center; padding: 20px; }
+  /* auto margins centre the content when it fits, and let it scroll from
+     the very top when it does not (centred flex + overflow clips the top) */
+  .screen > :first-child { margin-top: auto; }
+  .screen > :last-child { margin-bottom: auto; }
+  .screen h1 { font-size: 34px; letter-spacing: .04em; color: #aee2ff; text-shadow: 0 0 18px rgba(90,160,255,.65); }
+  #startIcon { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .screen p { color: #b9c6ee; font-size: 14px; line-height: 1.7; max-width: 430px; }
+  .screen input { pointer-events: auto; font-size: 17px; padding: 10px 14px; border-radius: 10px; border: 1px solid #54679f;
+                  background: #131a33; color: #fff; width: 240px; text-align: center; }
+  .screen button { pointer-events: auto; font-size: 18px; font-weight: 700; padding: 12px 34px; border-radius: 999px;
+                   border: none; background: linear-gradient(180deg, #57b6ff, #2b6fe0); color: #fff; cursor: pointer;
+                   box-shadow: 0 4px 18px rgba(60,130,255,.5); }
+  #overStats { font-size: 16px; color: #ffd76a; }
+  #overTickets { font-size: 16px; color: #ffd76a; }
+  #hsBox { background: rgba(10,14,30,.62); border: 1px solid rgba(140,160,255,.25); border-radius: 10px;
+           padding: 10px 18px; min-width: 250px; font-size: 14px; line-height: 1.65; text-align: left;
+           max-height: 46vh; overflow-y: auto; }
+  #hsBox h3 { font-size: 12px; color: #9fb4ff; letter-spacing: .08em; margin-bottom: 2px; text-align: center; }
+  #hsList .me { color: #ffd76a; font-weight: 700; }
+  .skintab { padding: 7px 14px; margin: 0 3px; border-radius: 999px; border: 1px solid rgba(140,160,255,.45); background: rgba(40,60,140,.35); color: #dfe8ff; font-size: 13px; cursor: pointer; }
+  .skintab.sel { background: #2b6fe0; color: #fff; border-color: transparent; }
+  .skincell { background: rgba(16,22,44,.85); border: 1px solid rgba(140,160,255,.25); border-radius: 10px; padding: 6px 4px 7px; text-align: center; }
+  .skincell .no { font-size: 11px; color: #9fb4ff; margin-top: 2px; }
+  .skincell button { margin-top: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(140,160,255,.5); background: rgba(60,90,180,.4); color: #fff; font-size: 11px; cursor: pointer; }
+  .skincell button.buy { border-color: #c9a227; background: rgba(201,162,39,.2); color: #ffd75e; }
+  .skincell .lock { font-size: 10px; color: #8fa0cc; margin-top: 4px; line-height: 1.5; }
+  .langrow { display: flex; gap: 8px; }
+  .langbtn { font-size: 13px !important; padding: 6px 18px !important; background: #1a2447 !important;
+             box-shadow: none !important; border: 1px solid #54679f !important; }
+  .langbtn.sel { background: #2b6fe0 !important; }
+  #bgmBtn { position: fixed; top: 68px; left: 10px; z-index: 7;
+            padding: 7px 16px; border-radius: 999px; border: 1px solid rgba(140,160,255,.4);
+            background: rgba(10,14,30,.62); color: #dfe8ff; font-size: 13px; font-weight: 700; }
+  .hidden { display: none !important; }
+  /* landscape phones: compact screens so everything stays reachable */
+  @media (max-height: 500px) {
+    .screen { justify-content: flex-start; gap: 7px; padding: 10px; }
+    .screen h1 { font-size: 23px; }
+    #startIcon { width: 58px; height: 58px; border-radius: 14px; }
+    .screen p { font-size: 11.5px; line-height: 1.5; max-width: 86vw; }
+    .screen input { padding: 7px 12px; font-size: 15px; }
+    .screen button { padding: 8px 26px; font-size: 16px; }
+    #hsBox { max-height: 24vh; overflow-y: auto; font-size: 12px; padding: 6px 12px; }
+    #boostBtn { width: 66px; height: 66px; right: 12px; bottom: 12px; font-size: 12px; }
+    #board { font-size: 11.5px; padding: 5px 8px; min-width: 0; top: 46px; }
+    #status { font-size: 12px; padding: 5px 8px; }
+    #bgmBtn { top: 52px; padding: 5px 12px; font-size: 12px; }
+  }
+  #pi-gate { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center;
+             justify-content: center; gap: 16px; background: linear-gradient(180deg, #141b3d, #0c1020);
+             text-align: center; padding: 24px; }
+  #pi-gate img { width: 104px; height: 104px; border-radius: 24px; }
+  #pi-gate h1 { font-size: 30px; font-weight: 800; color: #dfe8ff; }
+  #piHint { color: #ffd76a; font-size: 14px; line-height: 1.7; max-width: 84vw; text-align: center; }
+  #piStatus { font-size: 15px; color: #ffd76a; line-height: 1.7; max-width: 30em; }
+</style>
+<script src="https://sdk.minepi.com/pi-sdk.js"></script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="status" class="hud"><span id="lenLabel">長さ</span> <b id="lenNow">0</b>　<span id="rankLabel">順位</span> <b id="rankNow">-</b><span id="onNow"></span></div>
+<div id="board" class="hud"><h4 id="boardTitle">ランキング</h4><div id="boardRows"></div></div>
+<div id="feed" class="hud"></div>
+<div id="verTag"></div>
+<div id="errLine"></div>
+<button id="boostBtn">ブースト</button>
+<button id="bgmBtn" class="bgmbtn">BGM：オン</button>
+
+<div id="pi-gate">
+  <img src="app-icon-1024.png" alt="">
+  <h1>Snake Park</h1>
+  <p id="piStatus">Piに接続しています…</p>
+  <p id="piHint" class="hidden"></p>
+</div>
+
+<div id="startScr" class="screen">
+  <img id="startIcon" src="app-icon-1024.png" alt="">
+  <script>
+  if (location.hostname === 'snake-app-pi.pages.dev') {
+    document.querySelector('#pi-gate img').src = 'app-icon-mainnet.png';
+    document.getElementById('startIcon').src = 'app-icon-mainnet.png';
+  }
+  </script>
+  <h1 id="titleTxt">Snake Park</h1>
+  <p id="descTxt">光る粒を食べて長くなろう。他の蛇の体に頭が当たると負け。逆に、自分の体に当てさせれば相手が粒になって食べられる。押している間はブースト（速くなる代わりに少しずつ短くなる）。</p>
+  <div class="langrow"><button class="langbtn" data-lang="ja">日本語</button><button class="langbtn" data-lang="en">English</button></div>
+  <div class="langrow"><button class="langbtn bgmbtn">BGM：オン</button><button class="langbtn" id="scopeSwitch">スコープ：オフ</button></div>
+  <input id="nameIn" maxlength="12" placeholder="名前（例：アキラ）">
+  <button id="playBtn">あそぶ</button>
+  <button id="boostPlayBtn" style="display:block;margin:10px auto 0;padding:10px 22px;border-radius:999px;border:1px solid #c9a227;background:rgba(201,162,39,.16);color:#ffd75e;font-size:14px;cursor:pointer">常時ブーストであそぶ（0.1 Pi）</button>
+  <p id="payMsg" style="font-size:12px;color:#ffb3b3;min-height:16px;margin:6px 0 0"></p>
+  <button id="skinBtn" style="display:block;margin:10px auto 0;padding:9px 20px;border-radius:999px;border:1px solid rgba(140,160,255,.45);background:rgba(40,60,140,.35);color:#dfe8ff;font-size:14px;cursor:pointer">模様をえらぶ</button>
+  <p style="margin:14px 0 0;text-align:center"><a id="mainnetLink" href="https://snake-app-pi.pages.dev/" style="display:none;padding:10px 22px;border:1px solid #4da3ff;border-radius:999px;background:rgba(77,163,255,.14);color:#bfe0ff;font-size:14px;text-decoration:none">メインネット版で遊ぶ</a></p>
+  <p id="howTxt" style="font-size:12px;color:#7e8cbd">PC：マウスで向き、押している間ブースト／ スマホ：指で向き、下のボタンでブースト</p>
+  <p style="margin:10px 0 0;text-align:center;font-size:12px"><a id="privLink" href="privacy.html" target="_blank" rel="noopener" style="color:#7e8cbd">プライバシーポリシー</a>　<a id="tosLink" href="terms.html" target="_blank" rel="noopener" style="color:#7e8cbd">利用規約</a></p>
+  <p id="verTagStart" style="margin:6px 0 0;text-align:center;font-size:11px;color:rgba(160,175,220,0.9)"></p>
+</div>
+
+<div id="skinScr" class="hidden" style="position:fixed;inset:0;z-index:40;background:rgba(6,9,20,.94);overflow-y:auto;padding:18px 12px 40px">
+  <h2 id="skinTitle" style="text-align:center;color:#aee2ff;font-size:20px;margin:6px 0 2px">ヘビの模様</h2>
+  <p id="skinInfo" style="text-align:center;color:#9fb4ff;font-size:12px;margin:0 0 10px"></p>
+  <div style="text-align:center;margin-bottom:10px">
+    <button id="skinTabOwned" class="skintab">着せ替え</button>
+    <button id="skinTabAll" class="skintab">手に入れる</button>
+    <button id="skinOrder" class="skintab">古い順</button>
+    <button id="skinEye" class="skintab">目玉：オフ</button>
+    <button id="skinClose" class="skintab">閉じる</button>
+  </div>
+  <div id="skinGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;max-width:640px;margin:0 auto"></div>
+  <div style="text-align:center;margin-top:12px"><button id="skinMore" class="skintab">もっと見る</button></div>
+</div>
+
+<div id="overScr" class="screen hidden">
+  <h1 id="overTxt">ゲームオーバー</h1>
+  <div id="overStats"></div>
+  <div id="overTickets"></div>
+  <div id="hsBox"><h3 id="hsTitle">ハイスコア</h3><div id="hsList"></div></div>
+  <button id="againBtn">トップ画面へ</button>
+  <div class="langrow"><button class="langbtn" data-lang="ja">日本語</button><button class="langbtn" data-lang="en">English</button></div>
+</div>
+
+<script>
+"use strict";
+// ---------------- world constants ----------------
+const ARENA_R = 2200;            // arena radius (world units)
+const BUILD_V = 118;              // bump together with every publish; the update check below compares against the served page
+const ORB_COUNT = 2600; // food doubled again (2026-11-10)
+const BOT_COUNT = 19; // 20 snakes in total, player included
+const BASE_SPEED = 2.35, BOOST_SPEED = 4.35;
+const TURN = 0.095;              // max turn per frame (rad)
+const SEG = 4.2;                 // trail point spacing
+
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+}
+window.addEventListener('resize', resize); resize();
+window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+
+const COLORS = ['#ff5d5d','#ffb84d','#f7e94d','#7dff5e','#4dffc3','#4dc9ff','#7d7dff','#c44dff','#ff4da6','#4dff88','#ffd24d','#6af2ff'];
+// ---------- snake skins: pre-rendered glossy bead segments with scale arcs ----------
+function shadeCol(hex, f) { // f>1 lightens toward white, f<1 darkens
+  const n = parseInt(hex.slice(1), 16);
+  let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  if (f >= 1) { r += (255 - r) * (f - 1); g += (255 - g) * (f - 1); b += (255 - b) * (f - 1); }
+  else { r *= f; g *= f; b *= f; }
+  return `rgb(${r | 0},${g | 0},${b | 0})`;
+}
+const skinCache = new Map();
+// Pattern library, modelled on real snake markings and classic snake-game
+// skins. Each body colour maps to one designed pattern, so every client
+// renders the same snake from its colour alone (no sync needed).
+const SKIN_OF = {
+  '#ff5d5d': { pat: 'tiger',  accent: '#4d0a14' },
+  '#ffb84d': { pat: 'bead' },
+  '#f7e94d': { pat: 'bands',  accent: '#3a2c14' },
+  '#7dff5e': { pat: 'scales', accent: '#2e8b2e' },
+  '#4dffc3': { pat: 'spots',  accent: '#0d7a5f' },
+  '#4dc9ff': { pat: 'stripe', accent: '#eaf7ff' },
+  '#7d7dff': { pat: 'camo',   accent: '#3d3db0' },
+  '#c44dff': { pat: 'spots',  accent: '#f2e6ff' },
+  '#ff4da6': { pat: 'rainbow' },
+  '#4dff88': { pat: 'bands',  accent: '#eaffea' },
+  '#ffd24d': { pat: 'scales', accent: '#a86e12' },
+  '#6af2ff': { pat: 'tiger',  accent: '#0b4d66' }
+};
+const RAINBOW = ['#ff5d5d', '#ffb84d', '#f7e94d', '#7dff5e', '#4dc9ff', '#c44dff'];
+function beadCanvas(color, dark, decorate) {
+  const c = document.createElement('canvas'); c.width = c.height = 96;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(36, 30, 6, 48, 48, 50);
+  grad.addColorStop(0, shadeCol(color, 1.55 * dark));
+  grad.addColorStop(0.45, shadeCol(color, 1.12 * dark));
+  grad.addColorStop(0.8, shadeCol(color, 0.92 * dark));
+  grad.addColorStop(1, shadeCol(color, 0.62 * dark));
+  g.fillStyle = grad;
+  g.beginPath(); g.arc(48, 48, 47, 0, 6.29); g.fill();
+  g.save();
+  g.beginPath(); g.arc(48, 48, 47, 0, 6.29); g.clip();
+  if (decorate) decorate(g);
+  g.strokeStyle = 'rgba(0,0,0,0.13)'; g.lineWidth = 2.2;
+  for (const yy of [30, 50, 70]) { g.beginPath(); g.arc(48, yy - 16, 42, 0.35, Math.PI - 0.35); g.stroke(); }
+  g.restore();
+  const hi = g.createRadialGradient(33, 27, 1, 33, 27, 17);
+  hi.addColorStop(0, 'rgba(255,255,255,0.5)'); hi.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hi; g.beginPath(); g.arc(33, 27, 17, 0, 6.29); g.fill();
+  g.beginPath(); g.arc(48, 48, 46, 0, 6.29); g.strokeStyle = 'rgba(0,0,0,0.26)'; g.lineWidth = 2.5; g.stroke();
+  return c;
+}
+function buildSprites(color, spec) {
+  const A = spec.accent || '#222222';
+  let list, dir = false, rot = 0, mark = null;
+  switch (spec.pat) {
+    case 'bands': case 'twotone':
+      list = [beadCanvas(color, 1), beadCanvas(A, 1)];
+      break;
+    case 'spots': case 'spotsT': {
+      const blob = (pts, col) => (g) => { g.fillStyle = col || A; g.globalAlpha = spec.pat === 'spotsT' ? 0.92 : 0.75;
+        for (const [x, y, r] of pts) { g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill(); } g.globalAlpha = 1; };
+      list = [beadCanvas(color, 1, blob([[30, 34, 7], [62, 58, 9], [44, 76, 5]])),
+              beadCanvas(color, 0.94, blob([[58, 28, 6], [30, 62, 8], [70, 74, 5]])),
+              beadCanvas(color, 1, blob([[40, 48, 10], [68, 36, 5], [24, 74, 6]]))];
+      if (spec.pat === 'spotsT') list = [list[0], beadCanvas(A, 0.94, blob([[58, 28, 6], [30, 62, 8], [70, 74, 5]], color))]; // two-tone: alternate with a blackish bead
+      break; }
+    case 'camo': case 'camoT': {
+      const blotch = (pts, col) => (g) => { g.fillStyle = col || A; g.globalAlpha = spec.pat === 'camoT' ? 0.82 : 0.55;
+        for (const [x, y, rx, ry, rot] of pts) { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 6.29); g.fill(); } g.globalAlpha = 1; };
+      list = [beadCanvas(color, 1, blotch([[30, 36, 14, 9, 0.5], [64, 62, 16, 10, -0.4], [52, 22, 10, 6, 0.2]])),
+              beadCanvas(color, 0.95, blotch([[58, 34, 13, 8, -0.6], [28, 66, 15, 9, 0.3], [74, 76, 9, 6, 0]])),
+              beadCanvas(color, 1, blotch([[36, 58, 16, 10, 0.9], [66, 26, 11, 7, 0.1], [20, 24, 8, 5, -0.3]]))];
+      if (spec.pat === 'camoT') list = [list[0], beadCanvas(A, 0.95, blotch([[58, 34, 13, 8, -0.6], [28, 66, 15, 9, 0.3], [74, 76, 9, 6, 0]], color))]; // two-tone: alternate with a blackish bead
+      break; }
+    case 'scales': case 'scalesT': {
+      dir = true;
+      const plates = (off, col) => (g) => { g.strokeStyle = col || A; g.globalAlpha = spec.pat === 'scalesT' ? 0.85 : 0.5; g.lineWidth = 3.4;
+        for (const yy of [26 + off, 48 + off, 70 + off]) { g.beginPath(); g.arc(48, yy - 18, 44, 0.3, Math.PI - 0.3); g.stroke(); } g.globalAlpha = 1; };
+      list = [beadCanvas(color, 1, plates(0)), beadCanvas(color, 0.93, plates(6))];
+      if (spec.pat === 'scalesT') list = [list[0], beadCanvas(A, 0.93, plates(6, color))]; // two-tone: alternate with a blackish bead
+      break; }
+    case 'stripe': case 'stripeT': {
+      dir = true;
+      const stripe = (col) => (g) => { g.fillStyle = col || A; g.globalAlpha = spec.pat === 'stripeT' ? 0.95 : 0.85; g.fillRect(-2, 39, 100, 18); g.globalAlpha = 1; };
+      list = [beadCanvas(color, 1, stripe()), beadCanvas(color, 0.93, stripe())];
+      if (spec.pat === 'stripeT') list = [list[0], beadCanvas(A, 0.93, stripe(color))]; // two-tone: alternate with a blackish bead
+      break; }
+    case 'tiger': case 'tigerT': {
+      dir = true;
+      const tbands = (col) => (g) => { g.fillStyle = col || A; g.globalAlpha = spec.pat === 'tigerT' ? 0.78 : 0.5;
+        for (const xx of [22, 46, 70]) g.fillRect(xx, -2, 8, 100); g.globalAlpha = 1; };
+      list = [beadCanvas(color, 1, tbands()), beadCanvas(color, 0.93, tbands())];
+      if (spec.pat === 'tigerT') list = [list[0], beadCanvas(A, 0.93, tbands(color))]; // two-tone: alternate with a blackish bead
+      break; }
+    case 'rainbow':
+      list = RAINBOW.map(c => beadCanvas(c, 1));
+      break;
+    case 'tanjiro': { // たんじろう: green-black diamond checker bead + dark web bead, alternating
+      const check = (g) => { g.save(); g.translate(48, 48); g.rotate(Math.PI / 4); g.fillStyle = A;
+        const s = 47 / 2;
+        for (let i = -2; i < 2; i++) for (let j = -2; j < 2; j++) if ((i + j) % 2 !== 0) g.fillRect(i * s, j * s, s, s);
+        g.restore(); };
+      const web = (g) => { g.strokeStyle = 'rgba(18,8,12,0.9)'; g.lineWidth = 3;
+        for (const r of [13, 24, 35, 45]) { g.beginPath(); g.arc(48, 48, r, 0, 6.29); g.stroke(); }
+        for (let k = 0; k < 7; k++) { const a = k * Math.PI * 2 / 7 + 0.3; g.beginPath(); g.moveTo(48, 48); g.lineTo(48 + 47 * Math.cos(a), 48 + 47 * Math.sin(a)); g.stroke(); } };
+      list = [beadCanvas(color, 1, check), beadCanvas(spec.color2 || '#54222e', 1, web)];
+      break; }
+    case 'iguro': { // いぐろ: white snake bead + dark navy bandage bead, alternating
+      const wrap = (g) => { g.fillStyle = A; g.globalAlpha = 0.9; g.fillRect(-2, 38, 100, 16); g.globalAlpha = 1; };
+      const bandage = (g) => { g.fillStyle = 'rgba(240,242,248,0.95)'; for (const y of [22, 44, 66]) g.fillRect(-2, y, 100, 9); };
+      dir = true;
+      list = [beadCanvas(color, 1, wrap), beadCanvas(spec.color2 || '#1f2440', 1, bandage)];
+      break; }
+    case 'zenitsu': { // ぜんいつ: yellow kimono bead + orange bow bead, white triangles, alternating
+      const tri = (g) => { g.fillStyle = 'rgba(255,255,255,0.95)';
+        for (const [x, y, s] of [[24, 18, 15], [48, 18, 15], [72, 18, 15], [36, 52, 15], [60, 52, 15]]) {
+          g.beginPath(); g.moveTo(x, y); g.lineTo(x + s / 2, y + s); g.lineTo(x - s / 2, y + s); g.closePath(); g.fill(); } };
+      list = [beadCanvas(color, 1, tri), beadCanvas(spec.color2 || '#e8722a', 1, tri)];
+      break; }
+    case 'sukkaran': { // すっからん: black bead with a big solid star in its left half + a plain black bead, alternating.
+      // dir+rot=PI turns the star side to the front (travel direction): the head's
+      // star shows fully, while later star beads are hidden behind the bead ahead.
+      const star = (g) => {
+        const cx = 57, cy = 48, pts = [], ROT = 45 * Math.PI / 180; // mirrored star turned 30deg more to the right; sized/placed so the whole star fits inside the bead (offset 9 + radius 38 = 47)
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5 + ROT, rad = i % 2 === 0 ? 38 : 18; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]); }
+        // faceted shading for a 3D look (no divider lines: facets are filled only,
+        // each stroked in its own colour just to hide hairline seams)
+        const FACET = ['#f7b733', '#ffec4d', '#ffe94a', '#f2a81d', '#ffd83d', '#e8930c', '#f2a81d', '#ffdf3d', '#f5b921', '#ffe94a'];
+        for (let i = 0; i < 10; i++) {
+          const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % 10];
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(x1, y1); g.lineTo(x2, y2); g.closePath();
+          g.fillStyle = FACET[i]; g.fill(); g.strokeStyle = FACET[i]; g.lineWidth = 1; g.stroke();
+        }
+        g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath();
+        g.strokeStyle = '#000'; g.lineWidth = 2.6; g.stroke();
+      };
+      dir = true; rot = Math.PI;
+      list = [beadCanvas(color, 1, star), beadCanvas(color, 1)];
+      break; }
+    case 'hachiware': { // はちわれ: white face bead (blue patch over the top of the head, pink cheeks, small eyes) + white bead with a blue tail patch, alternating
+      const face = (g) => {
+        g.fillStyle = A; // the blue patch: two ear peaks on top and a scalloped lower edge (three humps)
+        g.beginPath();
+        g.moveTo(-2, 30);
+        g.lineTo(-2, -2); g.lineTo(14, -2);
+        g.quadraticCurveTo(24, 12, 34, 2); // left ear peak
+        g.lineTo(40, -2); g.lineTo(56, -2);
+        g.quadraticCurveTo(64, 10, 74, 0); // right ear peak
+        g.lineTo(84, -2); g.lineTo(98, -2); g.lineTo(98, 30);
+        g.quadraticCurveTo(82, 44, 66, 31); // scalloped hairline, three humps
+        g.quadraticCurveTo(56, 42, 48, 33);
+        g.quadraticCurveTo(34, 44, 18, 31);
+        g.quadraticCurveTo(6, 40, -2, 30);
+        g.closePath(); g.fill();
+        g.strokeStyle = '#20242a'; g.lineWidth = 3; g.lineCap = 'round'; // closed happy eyes (arcs)
+        for (const cx of [33, 63]) { g.beginPath(); g.moveTo(cx - 6, 47); g.quadraticCurveTo(cx, 39, cx + 6, 47); g.stroke(); }
+        // small open mouth with a tongue
+        g.beginPath(); g.fillStyle = '#20242a'; g.ellipse(48, 57, 6.5, 8, 0, 0, 6.29); g.fill();
+        g.beginPath(); g.fillStyle = '#f28bb4'; g.ellipse(48, 61, 4.4, 4, 0, 0, 6.29); g.fill();
+        for (const cx of [20, 76]) { // pink cheeks with three dark strokes
+          g.beginPath(); g.fillStyle = 'rgba(246,168,193,0.9)'; g.ellipse(cx, 63, 11.5, 7.5, 0, 0, 6.29); g.fill();
+          g.strokeStyle = 'rgba(32,36,42,0.8)'; g.lineWidth = 2;
+          for (const dx of [-5.5, 0, 5.5]) { g.beginPath(); g.moveTo(cx + dx, 59); g.lineTo(cx + dx, 67); g.stroke(); }
+        }
+      };
+      const tail = (g) => { // white bead with the blue tail patch low on one side and one pink cheek
+        g.fillStyle = A;
+        g.beginPath(); g.ellipse(72, 82, 27, 15, -0.5, 0, 6.29); g.fill();
+        g.beginPath(); g.fillStyle = 'rgba(246,168,193,0.9)'; g.ellipse(24, 60, 10, 6.5, 0, 0, 6.29); g.fill();
+      };
+      const faceR = (g) => { g.save(); g.translate(48, 48); g.rotate(Math.PI / 2); g.translate(-48, -48); face(g); g.restore(); }; // the face bead is baked rotated 90 degrees to the right (Akira's instruction 2026-12-08)
+      dir = true; rot = Math.PI; // beads rotate with the travel direction; the blue patch points toward the TAIL (Akira corrected 2026-12-08: even rightward travel was reversed with the patch toward the head). Same convention as Rengoku's flames streaming backward.
+      list = [beadCanvas(color, 1, faceR), beadCanvas(spec.color2 || '#f7f8fa', 1, tail)];
+      break; }
+    case 'muzan': { // むざん: white hat bead with a black band + black bead with wavy hair strands and a red eye, alternating
+      const hat = (g) => {
+        g.fillStyle = '#191922'; g.fillRect(-2, 38, 100, 20);
+        g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(-2, 38, 100, 4);
+      };
+      const hair = (g) => {
+        g.lineWidth = 6; g.lineCap = 'round';
+        for (const [x, col] of [[22, '#2c2c38'], [42, '#3a3a4c'], [62, '#2c2c38'], [80, '#3a3a4c']]) {
+          g.beginPath(); g.strokeStyle = col;
+          g.moveTo(x, -4);
+          g.bezierCurveTo(x - 9, 26, x + 9, 52, x - 4, 100);
+          g.stroke();
+        }
+        // red plum eye
+        g.beginPath(); g.fillStyle = '#e8e4da'; g.ellipse(34, 46, 11, 8, -0.3, 0, 6.29); g.fill();
+        g.beginPath(); g.fillStyle = '#d21f3c'; g.arc(34, 46, 6, 0, 6.29); g.fill();
+        g.beginPath(); g.fillStyle = '#0a0a0c'; g.ellipse(34, 46, 2.2, 4.6, 0, 0, 6.29); g.fill();
+      };
+      list = [beadCanvas('#f2ede4', 1, hat), beadCanvas('#14141a', 1, hair)];
+      break; }
+    case 'mitsuri': { // みつり: pink braided-hair bead + pink-to-green hair-tip bead, alternating
+      const braid = (g) => {
+        g.lineWidth = 7; g.strokeStyle = 'rgba(214,90,140,0.55)'; g.lineCap = 'round';
+        for (let i = -3; i < 8; i++) {
+          g.beginPath(); g.moveTo(i * 16, -4); g.lineTo(i * 16 + 52, 100); g.stroke();
+          g.beginPath(); g.moveTo(i * 16 + 52, -4); g.lineTo(i * 16, 100); g.stroke();
+        }
+        g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,232,0.8)';
+        for (let i = -3; i < 8; i++) { g.beginPath(); g.moveTo(i * 16 + 8, -4); g.lineTo(i * 16 + 60, 100); g.stroke(); }
+      };
+      const tips = (g) => {
+        const gr = g.createLinearGradient(0, 8, 0, 92);
+        gr.addColorStop(0, '#f6a8c1'); gr.addColorStop(0.55, '#f6a8c1'); gr.addColorStop(0.78, '#d9f2a3'); gr.addColorStop(1, '#a8e063');
+        g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
+        g.fillStyle = '#a8e063';
+        for (const [x, y, r] of [[18, 82, 13], [42, 88, 14], [66, 86, 13], [86, 78, 11]]) { g.beginPath(); g.arc(x, y, r, 0, 6.29); g.fill(); }
+      };
+      list = [beadCanvas(color, 1, braid), beadCanvas(color, 1, tips)];
+      break; }
+    case 'rengoku': { // れんごく: flame beads — tongues of fire + a swirling flame bead, alternating; tongues trail backward
+      const tongue = (g, x, baseY, h, w, fill) => {
+        g.beginPath();
+        g.moveTo(x - w, baseY);
+        g.quadraticCurveTo(x - w * 0.9, baseY - h * 0.55, x, baseY - h);
+        g.quadraticCurveTo(x + w * 0.9, baseY - h * 0.55, x + w, baseY);
+        g.quadraticCurveTo(x, baseY - h * 0.28, x - w, baseY);
+        g.fillStyle = fill; g.fill();
+      };
+      const tongueH = (g, y, x0, len, w, fill, ph) => { // horizontal tongue streaming right, with a wavy spine
+        const top = [], bot = [], N = 7;
+        for (let i = 0; i <= N; i++) {
+          const t = i / N, cxp = x0 + len * t;
+          const cy = y + Math.sin(t * 4.6 + ph) * w * 0.38 * (1 - t * 0.45);
+          const hw = Math.max(0.6, w * Math.pow(1 - t, 0.75));
+          top.push([cxp, cy - hw]); bot.push([cxp, cy + hw]);
+        }
+        g.beginPath();
+        g.moveTo(top[0][0], top[0][1]);
+        for (let i = 1; i < top.length; i++) g.lineTo(top[i][0], top[i][1]);
+        for (let i = bot.length - 1; i >= 0; i--) g.lineTo(bot[i][0], bot[i][1]);
+        g.closePath(); g.fillStyle = fill; g.fill();
+      };
+      const flames = (g) => { // thick flames streaming backward (to the right in the picker), wavy like real fire
+        tongueH(g, 25, 4, 76, 15, '#ff7b1c', 0.4);
+        tongueH(g, 50, 2, 88, 19, '#ff8a2a', 2.1);
+        tongueH(g, 74, 6, 68, 14, '#ff7b1c', 4.0);
+        tongueH(g, 50, 8, 62, 9, '#ffd83d', 1.2);
+        tongueH(g, 30, 10, 48, 8, '#ffd83d', 3.3);
+        tongueH(g, 68, 12, 44, 8, '#ffe94a', 5.2);
+      };
+      const swirl = (g) => {
+        // dotted spiral winding inward, orange -> yellow -> white
+        const cols = ['#ff8a2a', '#ffb03a', '#ffd83d', '#ffe94a', '#fff3e0'];
+        for (let t = 0; t < 15; t += 0.35) {
+          const r = 31 - t * 1.85, a = t * 1.15 + 0.6;
+          const x = 48 + Math.cos(a) * r, y = 50 + Math.sin(a) * r;
+          g.beginPath(); g.fillStyle = cols[Math.min(cols.length - 1, (t / 3.4) | 0)];
+          g.arc(x, y, Math.max(2, 5.6 - t * 0.26), 0, 6.29); g.fill();
+        }
+        tongueH(g, 48, 4, 30, 8, '#ffd83d', 2.8);
+        g.beginPath(); g.fillStyle = 'rgba(255,243,224,0.85)';
+        g.arc(63, 24, 6, 0, 6.29); g.arc(71, 30, 4.5, 0, 6.29); g.fill();
+      };
+      dir = true; rot = Math.PI; // flames are drawn streaming to the right (the tail side in the picker, where the left bead is the head): in game they stream backward from the head
+      list = [beadCanvas(color, 1, flames), beadCanvas(spec.color2 || '#e85d04', 1, swirl)];
+      break; }
+    default:
+      list = [beadCanvas(color, 1), beadCanvas(color, 0.88)];
+  }
+  dir = true; rot = Math.PI; // ONE orientation rule for every pattern (Akira's instruction 2026-12-08, replacing per-pattern settings): beads turn with the travel direction, and the design's right side (+x in the picker, where the head is at the left) always faces the tail
+  return { list, dir, rot, mark };
+}
+function skinSprites(color) {
+  let s = skinCache.get(color);
+  if (s) return s;
+  s = buildSprites(color, SKIN_OF[color] || { pat: 'bead' });
+  skinCache.set(color, s);
+  return s;
+}
+const plainCache = new Map();
+// AI snakes wear no pattern: plain beads in their own colour.
+function plainSprites(color) {
+  let s = plainCache.get(color);
+  if (s) return s;
+  s = buildSprites(color, { pat: 'bead', accent: shadeCol(color, 0.55) });
+  plainCache.set(color, s);
+  return s;
+}
+const skinSpriteCache2 = new Map();
+function skinSpritesFor(id) {
+  let s = skinSpriteCache2.get(id);
+  if (s) return s;
+  const spec = skinSpec(id);
+  s = buildSprites(spec.color, spec);
+  skinSpriteCache2.set(id, s);
+  return s;
+}
+
+// ---------------- snake pattern catalog: 1,000 designs ----------------
+// IDs 0-11 are the free patterns. ID 12 is a designed pattern (black with a
+// gold stripe). IDs 13-999 are generated deterministically from the ID, so
+// every client renders the same catalog from the ID alone.
+const SKIN_TOTAL = 1554, SKIN_FREE = 12, SKIN_REWARD_ID = 12;
+const SKIN_PATS = ['bead', 'bands', 'spots', 'camo', 'scales', 'stripe', 'tiger', 'rainbow'];
+function skinRng(seed) { let a = seed >>> 0; return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hslHex(h, s, l) { s /= 100; l /= 100; const a = s * Math.min(l, 1 - l); const f = n => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1))); }; const to = x => Math.round(255 * x).toString(16).padStart(2, '0'); return '#' + to(f(0)) + to(f(8)) + to(f(4)); }
+const skinSpecCache = new Map();
+function skinSpec(id) {
+  let spec = skinSpecCache.get(id);
+  if (spec) return spec;
+  if (id < SKIN_FREE) { const color = COLORS[id]; spec = Object.assign({ color }, SKIN_OF[color] || { pat: 'bead' }); }
+  else if (id === SKIN_REWARD_ID) spec = { color: '#33333d', pat: 'stripe', accent: '#ffd94d' }; // black body, gold stripe
+  else if (id >= 1000) { // hand-added sets: black x patterns, dark brown x patterns, two-tone sets
+    const pats = ['bands', 'stripe', 'tiger', 'scales', 'spots', 'camo'];
+    const k = id - 1000;
+    if (k < 6) spec = { color: '#23232b', pat: pats[k], accent: '#9aa3b2' };
+    else if (k < 12) spec = { color: '#6b3a1f', pat: pats[k - 6], accent: '#d9a05a' };
+    else if (k < 21) { const h = [0, 30, 55, 85, 130, 178, 222, 272, 318][k - 12];
+           spec = { color: hslHex(h, 75, 53), pat: 'twotone', accent: hslHex(h, 80, 14) }; } // each colour with its own blackish shade
+    else if (k < 57) { const hues = [0, 30, 55, 85, 130, 178, 222, 272, 318]; const tpats = ['tigerT', 'spotsT', 'camoT', 'scalesT'];
+           const m = k - 21, h = hues[Math.floor(m / 4)];
+           spec = { color: hslHex(h, 75, 53), pat: tpats[m % 4], accent: hslHex(h, 80, 14) }; } // patterns drawn in the blackish shade
+    else if (k < 66) { const h = [0, 30, 55, 85, 130, 178, 222, 272, 318][k - 57];
+           spec = { color: hslHex(h, 75, 53), pat: 'stripeT', accent: hslHex(h, 80, 14) }; } // stripe in the blackish shade
+    else if (k < 114) { // colour-version sets: gold, silver, gray, white — 6 patterns + 6 two-tones each
+      const sets = [
+        { tone: 'gold',   base: '#d4af37', acc: '#7a5c14', tbase: hslHex(43, 75, 53), tacc: hslHex(43, 80, 14) },
+        { tone: 'silver', base: '#c3c9d1', acc: '#6e757f', tbase: '#ccd1d8', tacc: '#565d66' },
+        { tone: 'gray',   base: '#8a8f98', acc: '#33373c', tbase: '#8a8f98', tacc: '#22252a' },
+        { tone: 'white',  base: '#f2f3f5', acc: '#9aa0a8', tbase: '#f5f6f7', tacc: '#6b7076' }
+      ];
+      const m = k - 66, set = sets[Math.floor(m / 12)], j = m % 12;
+      if (j < 6) spec = { color: set.base, pat: pats[j], accent: set.acc, tone: set.tone };
+      else { const tp = ['twotone', 'tigerT', 'spotsT', 'camoT', 'scalesT', 'stripeT'][j - 6];
+             spec = { color: set.tbase, pat: tp, accent: set.tacc, tone: set.tone }; }
+    }
+    else if (k === 546) spec = { color: '#3cb48c', pat: 'tanjiro', accent: '#20242a', color2: '#54222e' }; // たんじろう: green-black checker + dark web, alternating beads
+    else if (k === 547) spec = { color: '#f2f3f5', pat: 'iguro', accent: '#232a45', color2: '#1f2440' }; // いぐろ: white snake + dark navy bandages, alternating beads
+    else if (k === 548) spec = { color: '#f5d13d', pat: 'zenitsu', accent: '#e8722a', color2: '#e8722a' }; // ぜんいつ: yellow kimono + orange bows, white triangles, alternating beads
+    else if (k === 549) spec = { color: '#101014', pat: 'sukkaran', accent: '#ffd400' }; // すっからん: star-in-left-half black bead + plain black bead, alternating
+    else if (k === 550) spec = { color: '#d63c07', pat: 'rengoku', accent: '#ffd83d', color2: '#e85d04' }; // れんごく: thick flames streaming backward on a bright orange-red bead + swirling flame bead, alternating (background reverted 2026-12-07 at Akira's request to the pre-blackening v97 colours)
+    else if (k === 551) spec = { color: '#f6a8c1', pat: 'mitsuri', accent: '#a8e063' }; // みつり: pink braid bead + pink-to-green tip bead, alternating
+    else if (k === 552) spec = { color: '#f2ede4', pat: 'muzan', accent: '#191922', color2: '#14141a' }; // むざん: white hat bead with black band + black hair bead with red eye, alternating
+    else if (k === 553) spec = { color: '#f7f8fa', pat: 'hachiware', accent: '#5b84ae', color2: '#f7f8fa' }; // はちわれ: white face bead with a blue head patch and pink cheeks + white bead with a blue tail patch, alternating
+    else { // cross sets: gold/silver/gray/white x the 9 hues, and the 9 hues x gold/silver/gray/white
+      const hues = [0, 30, 55, 85, 130, 178, 222, 272, 318];
+      const tones = [
+        { tone: 'gold', base: '#d4af37' }, { tone: 'silver', base: '#c3c9d1' },
+        { tone: 'gray', base: '#8a8f98' }, { tone: 'white', base: '#f2f3f5' }
+      ];
+      const cpats = ['twotone', 'tigerT', 'spotsT', 'camoT', 'scalesT', 'stripeT'];
+      if (k < 330) { const m = k - 114, t = tones[Math.floor(m / 54)], h = hues[Math.floor((m % 54) / 6)];
+        spec = { color: t.base, pat: cpats[m % 6], accent: hslHex(h, 75, 53), tone: t.tone, cross: true }; }
+      else { const m = k - 330, h = hues[Math.floor(m / 24)], t = tones[Math.floor((m % 24) / 6)];
+        spec = { color: hslHex(h, 75, 53), pat: cpats[m % 6], accent: t.base, ptone: t.tone, cross: true }; }
+    }
+  }
+  else {
+    const r = skinRng((id + 1) * 2654435761 >>> 0);
+    const hue = Math.floor((id * 137.508 + r() * 24) % 360);
+    const color = hslHex(hue, 62 + Math.floor(r() * 34), 54 + Math.floor(r() * 16));
+    const pat = SKIN_PATS[Math.floor(r() * SKIN_PATS.length)];
+    spec = { color, pat };
+    if (pat !== 'rainbow') {
+      const mode = Math.floor(r() * 4);
+      spec.accent = mode === 0 ? hslHex(hue, 85, 18 + Math.floor(r() * 10))
+        : mode === 1 ? hslHex((hue + 180) % 360, 75 + Math.floor(r() * 25), 55 + Math.floor(r() * 18))
+        : mode === 2 ? '#f4f7ff'
+        : hslHex((hue + 40) % 360, 82, 62);
+    }
+  }
+  skinSpecCache.set(id, spec);
+  return spec;
+}
+// Ownership: the 12 free patterns are always owned. Any other pattern is
+// obtained with a dress-up ticket: a game awards one ticket per 10,000
+// points scored in that game, and one ticket buys one pattern, kept for
+// good. Tickets and patterns are stored on the device and in Firestore.
+const TICKET_TEST = new URLSearchParams(location.search).get('tickettest') === '1'; // hidden test switch: ?tickettest=1 -> 1 ticket per 100 points
+const SKIN_TICKET_STEP = TICKET_TEST ? 100 : 10000;
+let skinEquipped = -1, myBestEver = 0, ticketBal = 0;
+const ticketSkins = new Set();
+function skinIsOwned(id) { return id < SKIN_FREE || ticketSkins.has(id); }
+function awardTickets(score) { return 0; /* BOOST TEST stub */
+  const el = document.getElementById('overTickets');
+  if (el) el.textContent = '';
+  const t = Math.floor(score / SKIN_TICKET_STEP);
+  if (t <= 0 || demoMode) return;
+  ticketBal += t;
+  saveSkins();
+  if (el) el.textContent = T('skGot').replace('{n}', t);
+}
+function localBest() {
+  let b = 0;
+  try { for (const e of JSON.parse(localStorage.getItem('snakeHighScores') || '[]')) if (e && e.score > b) b = e.score; } catch (e) {}
+  const p = pendingBest(); if (p && p.score > b) b = p.score;
+  return Math.floor(b);
+}
+let skinStamp = 0; // the u timestamp of the newest skin state this client has seen; the server copy wins when it is newer, so the equipped pattern follows the player across the mainnet/testnet hosts and devices
+function saveSkinsLocal() { try { localStorage.setItem('snakeSkinsV1', JSON.stringify({ eq: skinEquipped, owned: [...ticketSkins], bal: ticketBal, u: skinStamp })); } catch (e) {} }
+function saveSkins() {
+  skinStamp = Date.now();
+  saveSkinsLocal();
+  if (fbDb) { try { fbDb.collection('snakeSkins').doc(scoreDocId()).set({ owned: [...ticketSkins], eq: skinEquipped, bal: ticketBal, u: skinStamp }, { merge: true }).catch(() => {}); } catch (e) {} }
+}
+const SKIN_ORDER_RESET = '20261206'; // display-order reset: ignore every order saved before this marker
+function skinOrderStorageKey() { return 'snakeSkinOrder:r' + SKIN_ORDER_RESET + ':' + scoreDocId(); } // per Pi user (device id only when signed out)
+function loadSkinOrderLocal() {
+  skinOrder = 'old';
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) { // drop pre-reset keys, keep other users' post-reset keys
+      const k = localStorage.key(i);
+      if (k === 'snakeSkinOrder' || (k && k.startsWith('snakeSkinOrder:') && !k.startsWith('snakeSkinOrder:r' + SKIN_ORDER_RESET + ':'))) localStorage.removeItem(k);
+    }
+    const o = localStorage.getItem(skinOrderStorageKey());
+    if (o === 'new' || o === 'old') skinOrder = o;
+  } catch (e) {}
+}
+function saveSkinOrderLocal() { try { localStorage.setItem(skinOrderStorageKey(), skinOrder); localStorage.removeItem('snakeSkinOrder'); } catch (e) {} }
+function loadSkinsLocal() {
+  try { const d = JSON.parse(localStorage.getItem('snakeSkinsV1') || 'null'); if (d) { if (typeof d.eq === 'number') skinEquipped = d.eq; for (const x of (d.owned || [])) ticketSkins.add(x); if (typeof d.bal === 'number' && d.bal > ticketBal) ticketBal = d.bal; if (typeof d.u === 'number') skinStamp = d.u; } } catch (e) {}
+  myBestEver = Math.max(myBestEver, localBest());
+}
+function loadSkinRemote() {
+  loadSkinOrderLocal();
+  if (!fbDb) return;
+  try {
+    fbDb.collection('snakeScores').doc(scoreDocId()).get().then(snap => { if (snap.exists && snap.data() && snap.data().score > myBestEver) myBestEver = Math.floor(snap.data().score); }).catch(() => {});
+    fbDb.collection('snakeSkins').doc(scoreDocId()).get().then(snap => {
+      if (!snap.exists) return;
+      const d = snap.data() || {};
+      for (const x of (d.owned || [])) ticketSkins.add(x);
+      if (typeof d.eq === 'number' && (skinEquipped < 0 || (typeof d.u === 'number' && d.u > skinStamp))) { skinEquipped = d.eq; if (typeof d.u === 'number') skinStamp = d.u; } // a newer server state (equipped on the other host / another device) replaces this client's older local choice
+      if (typeof d.bal === 'number' && d.bal > ticketBal) ticketBal = d.bal;
+      if (d.orderReset === SKIN_ORDER_RESET && (d.order === 'new' || d.order === 'old')) { skinOrder = d.order; saveSkinOrderLocal(); }
+      saveSkinsLocal(); updateSkinBtn();
+      if (!document.getElementById('skinScr').classList.contains('hidden')) renderSkins();
+    }).catch(() => {});
+  } catch (e) {}
+}
+// Pattern names come from the design itself: body colour + pattern kind.
+function hexHsl(hex) { const n = parseInt(hex.slice(1), 16); const r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); const l = (mx + mn) / 2; if (mx === mn) return { h: 0, s: 0, l: l * 100 }; const d = mx - mn; const s = (l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn)) * 100; let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return { h: h * 60, s, l: l * 100 }; }
+const SKIN_COLOR_NAMES = { ja: [[15, 'あか'], [44, 'オレンジ'], [70, 'きいろ'], [100, 'きみどり'], [160, 'みどり'], [195, 'みずいろ'], [255, 'あお'], [290, 'むらさき'], [345, 'ピンク'], [361, 'あか']], en: [[15, 'Red'], [44, 'Orange'], [70, 'Yellow'], [100, 'Lime'], [160, 'Green'], [195, 'Sky'], [255, 'Blue'], [290, 'Purple'], [345, 'Pink'], [361, 'Red']] };
+const SKIN_PAT_NAMES = { ja: { bead: '無地', bands: 'リング', twotone: 'ツートン', stripe: 'ライン', tiger: 'トラ', scales: 'ウロコ', spots: '水玉', camo: '迷彩', tigerT: 'トラツートン', scalesT: 'ウロコツートン', spotsT: '水玉ツートン', camoT: '迷彩ツートン', stripeT: 'ラインツートン', rainbow: '虹' }, en: { bead: 'Plain', bands: 'Rings', twotone: 'Two-tone', stripe: 'Stripe', tiger: 'Tiger', scales: 'Scales', spots: 'Dots', camo: 'Camo', tigerT: 'Tiger Two-tone', scalesT: 'Scales Two-tone', spotsT: 'Dots Two-tone', camoT: 'Camo Two-tone', stripeT: 'Stripe Two-tone', rainbow: 'Rainbow' } };
+function colNames(color, tone) {
+  if (tone) return { gold: ['きんいろ', 'Gold'], silver: ['ぎんいろ', 'Silver'], gray: ['グレー', 'Gray'], white: ['しろ', 'White'] }[tone];
+  const c = hexHsl(color);
+  if (c.s <= 30 && c.l <= 25) return ['くろ', 'Black'];
+  if (c.h <= 40 && c.l <= 32 && c.s > 30) return ['こげ茶', 'Dark Brown'];
+  if (c.s <= 25 && c.l >= 82) return ['しろ', 'White'];
+  if (c.s <= 25) return ['グレー', 'Gray'];
+  const pick = (arr) => { let v = arr[arr.length - 1][1]; for (const [lim, nm] of arr) if (c.h < lim) { v = nm; break; } return v; };
+  return [pick(SKIN_COLOR_NAMES.ja), pick(SKIN_COLOR_NAMES.en)];
+}
+function skinName(id) {
+  if (id === 1546) return LANG === 'ja' ? 'たんじろう' : 'Tanjiro';
+  if (id === 1547) return LANG === 'ja' ? 'いぐろ' : 'Iguro';
+  if (id === 1548) return LANG === 'ja' ? 'ぜんいつ' : 'Zenitsu';
+  if (id === 1549) return LANG === 'ja' ? 'ステラ' : 'Stella';
+  if (id === 1550) return LANG === 'ja' ? 'れんごく' : 'Rengoku';
+  if (id === 1551) return LANG === 'ja' ? 'みつり' : 'Mitsuri';
+  if (id === 1552) return LANG === 'ja' ? 'むざん' : 'Muzan';
+  if (id === 1553) return LANG === 'ja' ? 'はちわれ' : 'Hachiware';
+  const spec = skinSpec(id);
+  if (spec.pat === 'rainbow') return LANG === 'ja' ? '虹色' : 'Rainbow';
+  const pat = SKIN_PAT_NAMES[LANG][spec.pat] || spec.pat;
+  const li = LANG === 'ja' ? 0 : 1;
+  const base = colNames(spec.color, spec.tone)[li];
+  if (spec.cross) { const p = colNames(spec.accent, spec.ptone)[li]; return LANG === 'ja' ? base + '×' + p + pat : base + ' x ' + p + ' ' + pat; }
+  return LANG === 'ja' ? base + pat : base + ' ' + pat;
+}
+// ---------------- pattern picker: dress-up page + ticket page ----------------
+let skinTab = 'owned', skinShown = 60, skinArmId = -2, skinOrder = 'old'; // skinOrder: 'old' = ID order, 'new' = newest first (saved per Pi user)
+function updateSkinBtn() { const b = document.getElementById('skinBtn'); if (b) b.textContent = T('skBtn') + (skinEquipped >= 0 ? '：' + skinName(skinEquipped) : ''); }
+function openSkins() { loadSkinsLocal(); loadSkinOrderLocal(); skinTab = 'owned'; skinShown = 60; skinArmId = -2; renderSkins(); document.getElementById('skinScr').classList.remove('hidden'); }
+function closeSkins() { document.getElementById('skinScr').classList.add('hidden'); }
+function skinPreview(cv, id) {
+  const g = cv.getContext('2d');
+  const sk = id < 0 ? null : skinSpritesFor(id);
+  const list = id < 0 ? [skinSprites(COLORS[10]).list[0], skinSprites(COLORS[3]).list[0], skinSprites(COLORS[5]).list[0]] : sk.list;
+  for (let k = 0; k < 3; k++) g.drawImage(list[k % list.length], 4 + k * 27, 2, 28, 28);
+  if (sk && sk.mark) { g.drawImage(sk.mark, 4, 2, 28, 28); g.drawImage(sk.mark, 58, 2, 28, 28); }
+  if (skinEye) { // head mark on EVERY card alike (including Random): an eye on the head side (left edge) of the first bead, so the facing of the pattern can be checked in the picker
+    g.beginPath(); g.fillStyle = '#fff'; g.arc(9, 16, 5.4, 0, 6.29); g.fill();
+    g.lineWidth = 1.2; g.strokeStyle = 'rgba(20,24,32,0.85)'; g.stroke();
+    g.beginPath(); g.fillStyle = '#14181f'; g.arc(7.6, 16, 2.6, 0, 6.29); g.fill();
+  }
+}
+function renderSkins() {
+  const info = document.getElementById('skinInfo');
+  info.textContent = skinTab === 'owned'
+    ? T('skInfo').replace('{best}', myBestEver.toLocaleString()).replace('{bal}', ticketBal)
+    : T('skShopInfo').replace('{bal}', ticketBal) + '（' + T('skTicketHint').replace('{step}', SKIN_TICKET_STEP.toLocaleString('en-US')) + '）';
+  document.getElementById('skinTabOwned').classList.toggle('sel', skinTab === 'owned');
+  document.getElementById('skinTabAll').classList.toggle('sel', skinTab === 'shop');
+  document.getElementById('skinOrder').textContent = T(skinOrder === 'new' ? 'skOrderNew' : 'skOrderOld');
+  document.getElementById('skinEye').textContent = T(skinEye ? 'skEyeOn' : 'skEyeOff');
+  const grid = document.getElementById('skinGrid'); grid.innerHTML = '';
+  let ids = [];
+  if (skinTab === 'owned') { ids.push(-1); for (let i = 0; i < SKIN_TOTAL; i++) if (skinIsOwned(i)) ids.push(i); }
+  else { // shop: one entry per distinct design (same name = same design), and no plain patterns
+    const seen = new Set();
+    for (let i = SKIN_FREE; i < SKIN_TOTAL; i++) {
+      if (skinSpec(i).pat === 'bead') continue;
+      const key = skinName(i);
+      if (ticketSkins.has(i)) { seen.add(key); continue; }
+      if (seen.has(key)) continue;
+      seen.add(key); ids.push(i);
+    }
+  }
+  if (skinOrder === 'new') { // newest first: reverse, keeping Random (-1) at the front of the owned tab
+    const head = (skinTab === 'owned' && ids[0] === -1) ? [ids[0]] : [];
+    ids = head.concat(ids.slice(head.length).reverse());
+  }
+  for (const id of ids.slice(0, skinShown)) {
+    const cell = document.createElement('div'); cell.className = 'skincell';
+    const cv = document.createElement('canvas'); cv.width = 88; cv.height = 32; skinPreview(cv, id); cell.appendChild(cv);
+    const no = document.createElement('div'); no.className = 'no'; no.textContent = id < 0 ? T('skRandom') : skinName(id); cell.appendChild(no);
+    if (skinTab === 'owned') {
+      if (id === skinEquipped || (id < 0 && skinEquipped < 0)) { const d = document.createElement('div'); d.className = 'lock'; d.textContent = '● ' + T('skEquipped'); cell.appendChild(d); }
+      else { const b = document.createElement('button'); b.textContent = T('skEquip'); b.addEventListener('click', () => { skinEquipped = id; saveSkins(); updateSkinBtn(); renderSkins(); }); cell.appendChild(b); }
+    } else {
+      if (ticketBal > 0) { const b = document.createElement('button'); b.className = 'buy'; b.textContent = skinArmId === id ? T('skGetConfirm') : T('skGet'); b.addEventListener('click', () => { if (skinArmId === id) buyWithTicket(id); else { skinArmId = id; renderSkins(); } }); cell.appendChild(b); }
+      else { const d = document.createElement('div'); d.className = 'lock'; d.textContent = T('skNoTicket'); cell.appendChild(d); }
+    }
+    grid.appendChild(cell);
+  }
+  document.getElementById('skinMore').style.display = ids.length > skinShown ? '' : 'none';
+}
+function buyWithTicket(id) {
+  if (ticketBal <= 0 || skinIsOwned(id)) return;
+  ticketBal -= 1; ticketSkins.add(id); skinEquipped = id; skinArmId = -2;
+  saveSkins(); updateSkinBtn();
+  skinTab = 'owned'; skinShown = 60; renderSkins();
+}
+document.getElementById('skinBtn').addEventListener('click', openSkins);
+document.getElementById('skinClose').addEventListener('click', closeSkins);
+document.getElementById('skinTabOwned').addEventListener('click', () => { skinTab = 'owned'; skinShown = 60; skinArmId = -2; renderSkins(); });
+document.getElementById('skinTabAll').addEventListener('click', () => { skinTab = 'shop'; skinShown = 60; skinArmId = -2; renderSkins(); });
+document.getElementById('skinOrder').addEventListener('click', () => {
+  skinOrder = skinOrder === 'new' ? 'old' : 'new';
+  saveSkinOrderLocal();
+  if (fbDb) { try { fbDb.collection('snakeSkins').doc(scoreDocId()).set({ order: skinOrder, orderReset: SKIN_ORDER_RESET, u: Date.now() }, { merge: true }).catch(() => {}); } catch (e) {} }
+  skinShown = 60; renderSkins();
+});
+document.getElementById('skinMore').addEventListener('click', () => { skinShown += 60; renderSkins(); });
+let skinEye = true; // eye switch: the in-game default head eyes AND the picker head mark; device-local, default ON (the eyes were always drawn before the switch existed); stored '0' turns them off
+try { skinEye = localStorage.getItem('snakeEyeMark') !== '0'; } catch (e) {}
+document.getElementById('skinEye').addEventListener('click', () => {
+  skinEye = !skinEye;
+  try { localStorage.setItem('snakeEyeMark', skinEye ? '1' : '0'); } catch (e) {}
+  renderSkins();
+});
+let scopeOn = false; // scope switch on the top screen: whole-arena scope view in game; device-local, default OFF; stored '1' turns it on
+try { scopeOn = localStorage.getItem('snakeScope') === '1'; } catch (e) {}
+function syncScopeUi() {
+  const sw = document.getElementById('scopeSwitch');
+  if (sw) sw.textContent = T(scopeOn ? 'scopeOn' : 'scopeOff');
+}
+document.getElementById('scopeSwitch').addEventListener('click', () => {
+  scopeOn = !scopeOn;
+  try { localStorage.setItem('snakeScope', scopeOn ? '1' : '0'); } catch (e) {}
+  syncScopeUi();
+});
+loadSkinsLocal();
+// faint hexagon tile for the lake surface (seamless: 192x168 = 4x48 x 4x42 grid)
+let _hexTile = null;
+function hexTile() {
+  if (_hexTile) return _hexTile;
+  const c = document.createElement('canvas'); c.width = 192; c.height = 168;
+  const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(255,255,255,0.055)'; g.lineWidth = 1.4;
+  const hex = (cx, cy) => { g.beginPath(); for (let k = 0; k < 6; k++) { const a = Math.PI / 3 * k + Math.PI / 6; const x = cx + 27.7 * Math.cos(a), y = cy + 28 * Math.sin(a); k ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.stroke(); };
+  for (let row = -1; row < 6; row++) for (let col = -1; col < 6; col++) hex(col * 48 + (Math.abs(row) % 2 ? 24 : 0), row * 42);
+  _hexTile = c;
+  return c;
+}
+const BOT_NAMES = ['Pochi','Hana','Sora','Mugi','Coco','Rin','Taro','Yuki','Mame','Fuku','Saku','Kiki','Momo','Nana','Peko','Toto','Umi','Waka','Lulu'];
+let LANG = 'en';
+try { LANG = localStorage.getItem('snakeLang') || 'en'; } catch (e) {}
+const STR = {
+  ja: { title: 'Snake Park', desc: '光る粒を食べて長くなろう。他の蛇の体に頭が当たると負け。逆に、自分の体に当てさせれば相手が粒になって食べられる。押している間はブースト（速くなる代わりに少しずつ短くなる）。',
+        ph: '名前（例：アキラ）', play: 'あそぶ', how: 'PC：マウスで向き、押している間ブースト／ スマホ：触れた所からドラッグで向き（スティック操作）、右下ボタン長押しでブースト。横画面でも遊べます',
+        len: '長さ', rank: '順位', board: 'ランキング', boost: 'ブースト', over: 'ゲームオーバー', again: 'トップ画面へ', priv: 'プライバシーポリシー', tos: '利用規約', skBtn: '模様をえらぶ', skTitle: 'ヘビの模様', skTabOwned: '着せ替え', skTabAll: '手に入れる', skOrderOld: '古い順', skOrderNew: '新しい順', skEyeOn: '目玉：オン', skEyeOff: '目玉：オフ', skClose: '閉じる', skMore: 'もっと見る', skEquip: 'つける', skEquipped: '使用中', skRandom: 'ランダム', skInfo: 'ベスト {best}点／チケット {bal}枚', skShopInfo: 'チケット {bal}枚', skTicketHint: 'ゲームで{step}点ごとにチケット1枚もらえます', skGot: 'チケット{n}枚ゲット！', skGet: 'チケット1枚で手に入れる', skGetConfirm: 'チケット1枚を使う', skNoTicket: 'チケットがありません',
+        finalLen: '最終の長さ： ', you: 'あなた', youDown: 'あなたは倒れた…', down: ' が倒れた', by: '（', byEnd: '）',
+        bgmOn: 'BGM：オン', bgmOff: 'BGM：オフ', scopeOn: 'スコープ：オン', scopeOff: 'スコープ：オフ', online: 'オンライン', hs: 'ハイスコア', hsAll: 'みんなのハイスコア',
+        piStep1: 'Piに接続しています…', piStep2: 'Piでサインインしています…', piStep3: '確認しています…',
+        piNg: 'サインインできませんでした。Piブラウザで、アプリのリンクから開いてください。',
+        piHint: 'このブラウザではサインインできません。Piブラウザで開いてください。',
+        boostPlay: '常時ブーストであそぶ（0.1 Pi）', testBoost: 'テスト用：常時ブースト（無料）', mainnet: 'メインネット版で遊ぶ',
+        payWait: '支払いの手続き中です…', payNg: '支払いが完了しませんでした。' },
+  en: { title: 'Snake Park', desc: 'Eat the glowing orbs to grow longer. If your head touches another snake\'s body, you lose. Make others crash into you and eat the orbs they drop. Hold to boost (faster, but you slowly shrink).',
+        ph: 'Name (e.g. Alex)', play: 'Play', how: 'PC: steer with the mouse, hold to boost / Phone: drag anywhere to steer (joystick), hold the button to boost. Landscape works too',
+        len: 'Length', rank: 'Rank', board: 'Ranking', boost: 'BOOST', over: 'Game Over', again: 'Back to top', priv: 'Privacy Policy', tos: 'Terms of Service', skBtn: 'Choose pattern', skTitle: 'Snake patterns', skTabOwned: 'Dress up', skTabAll: 'Get patterns', skOrderOld: 'Oldest first', skOrderNew: 'Newest first', skEyeOn: 'Eye mark: On', skEyeOff: 'Eye mark: Off', skClose: 'Close', skMore: 'Show more', skEquip: 'Use', skEquipped: 'In use', skRandom: 'Random', skInfo: 'Best {best} / tickets: {bal}', skShopInfo: 'Tickets: {bal}', skTicketHint: 'Earn 1 ticket per {step} points in a game', skGot: 'You got {n} ticket(s)!', skGet: 'Get for 1 ticket', skGetConfirm: 'Use 1 ticket', skNoTicket: 'No tickets',
+        finalLen: 'Final length: ', you: 'You', youDown: 'You went down…', down: ' went down', by: ' (by ', byEnd: ')',
+        bgmOn: 'BGM: On', bgmOff: 'BGM: Off', scopeOn: 'Scope: On', scopeOff: 'Scope: Off', online: 'Online', hs: 'High Scores', hsAll: "Everyone's High Scores",
+        piStep1: 'Connecting to Pi…', piStep2: 'Signing in with Pi…', piStep3: 'Verifying…',
+        piNg: 'Could not sign in. Open this app from its link in the Pi Browser.',
+        piHint: 'Sign-in is not available in this browser. Please open this app in the Pi Browser.',
+        boostPlay: 'Play with Always Boost (0.1 Pi)', testBoost: 'Test: Always Boost (free)', mainnet: 'Play the Mainnet version',
+        payWait: 'Processing your payment…', payNg: 'The payment did not complete.' }
+};
+if (!STR[LANG]) { LANG = 'en'; try { localStorage.setItem('snakeLang', LANG); } catch (e) {} } // heal a bad stored language value
+function T(k) { const d = STR[LANG] || STR.ja; const v = d[k]; return v !== undefined ? v : k; }
+function botNames() { return BOT_NAMES; }
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = T('title');
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  set('titleTxt', T('title')); set('descTxt', T('desc')); set('playBtn', T('play')); set('howTxt', T('how'));
+  set('boostPlayBtn', T('boostPlay'));
+  set('mainnetLink', T('mainnet'));
+  set('lenLabel', T('len')); set('rankLabel', T('rank')); set('boardTitle', T('board'));
+  set('boostBtn', T('boost')); set('overTxt', T('over')); set('againBtn', T('again')); set('hsTitle', T('hs'));
+  set('privLink', T('priv')); set('tosLink', T('tos'));
+  set('skinTitle', T('skTitle')); set('skinTabOwned', T('skTabOwned')); set('skinTabAll', T('skTabAll')); set('skinOrder', T(skinOrder === 'new' ? 'skOrderNew' : 'skOrderOld')); set('skinClose', T('skClose')); set('skinMore', T('skMore')); updateSkinBtn();
+  const ni = document.getElementById('nameIn'); if (ni) ni.placeholder = T('ph');
+  document.querySelectorAll('.langbtn').forEach(b => b.classList.toggle('sel', b.dataset.lang === LANG));
+  refreshBgmBtns();
+  syncScopeUi();
+}
+const rand = (a, b) => a + Math.random() * (b - a);
+function randInArena(margin) {
+  const r = Math.sqrt(Math.random()) * (ARENA_R - (margin || 60)), a = rand(0, Math.PI * 2);
+  return { x: Math.cos(a) * r, y: Math.sin(a) * r };
+}
+
+// ---------------- entities ----------------
+let orbs = [];        // {x,y,r,val,color,glow}
+let snakes = [];      // snake objects
+let player = null;
+let running = false, demoMode = true, nameEntered = false, camShake = 0, feedMsgs = [];
+
+function makeOrb(x, y, val, big) {
+  return { x, y, r: big ? rand(4.5, 6.5) : rand(2.6, 4.4), val: val || 1,
+           color: COLORS[(Math.random() * COLORS.length) | 0], pulse: rand(0, 6.28) };
+}
+function seedOrbs() { orbs = []; for (let i = 0; i < ORB_COUNT; i++) { const p = randInArena(); orbs.push(makeOrb(p.x, p.y)); } }
+
+function makeSnake(name, color, isPlayer, sx, sy) {
+  const a = rand(0, Math.PI * 2);
+  const s = { name, color, sk: null, isPlayer: !!isPlayer, alive: true, graceUntil: 0,
+              x: sx, y: sy, ang: a, targetAng: a,
+              score: isPlayer ? 12 : 14 + Math.random() * 50, pts: [], boost: false, alwaysBoost: false, aiT: 0, aiMode: 'eat', aiTx: 0, aiTy: 0 };
+  for (let i = 0; i < 12; i++) s.pts.push({ x: sx - Math.cos(a) * i * SEG, y: sy - Math.sin(a) * i * SEG });
+  return s;
+}
+function radiusOf(s) { return 5.5 + Math.sqrt(Math.max(0, s.score)) * 0.75; }
+function trailLen(s) { return 40 + s.score * 7; }
+
+function spawnWorld(playerName) {
+  seedOrbs(); snakes = [];
+  const pp = randInArena(500);
+  if (skinEquipped >= 0 && skinIsOwned(skinEquipped)) { const spec = skinSpec(skinEquipped); player = makeSnake(playerName || 'あなた', spec.color, true, pp.x, pp.y); player.sk = skinEquipped; }
+  else player = makeSnake(playerName || 'あなた', COLORS[(Math.random() * COLORS.length) | 0], true, pp.x, pp.y);
+  const ca = Math.atan2(-pp.y, -pp.x); // start out heading for the arena centre, never straight at a wall
+  player.ang = player.targetAng = ca;
+  player.pts = player.pts.map((_, i) => ({ x: pp.x - Math.cos(ca) * i * SEG, y: pp.y - Math.sin(ca) * i * SEG }));
+  snakes.push(player);
+  for (let i = 0; i < BOT_COUNT; i++) {
+    const p = randInArena(300);
+    snakes.push(makeSnake(botNames()[i % botNames().length], COLORS[i % COLORS.length], false, p.x, p.y));
+  }
+}
+
+// ---------------- input ----------------
+// Input: mouse steers by absolute position (PC). Touch uses a floating
+// virtual joystick: touch anywhere and drag — the snake heads in the drag
+// direction. Steering and boost are tracked per pointer id, so holding
+// BOOST with a second finger never disturbs steering (and vice versa).
+let mousePt = null, mouseDown = false;
+let joy = null; // {id, ox, oy, x, y} — origin floats along after a 70px drag
+cv.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') { mousePt = { x: e.clientX, y: e.clientY }; mouseDown = true; }
+  else if (!joy) joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: e.clientX, y: e.clientY };
+});
+cv.addEventListener('pointermove', e => {
+  if (e.pointerType === 'mouse') { mousePt = { x: e.clientX, y: e.clientY }; return; }
+  if (joy && e.pointerId === joy.id) {
+    joy.x = e.clientX; joy.y = e.clientY;
+    const dx = joy.x - joy.ox, dy = joy.y - joy.oy, len = Math.hypot(dx, dy);
+    if (len > 70) { joy.ox = joy.x - dx / len * 70; joy.oy = joy.y - dy / len * 70; }
+  }
+});
+function endPointer(e) {
+  if (e.pointerType === 'mouse') mouseDown = false;
+  else if (joy && e.pointerId === joy.id) joy = null;
+}
+window.addEventListener('pointerup', endPointer);
+window.addEventListener('pointercancel', endPointer);
+const boostBtn = document.getElementById('boostBtn');
+let touchBoost = false, boostId = null;
+boostBtn.addEventListener('pointerdown', e => { e.preventDefault(); boostId = e.pointerId; touchBoost = true; boostBtn.classList.add('on'); });
+function endBoost(e) { if (e.pointerId === boostId) { boostId = null; touchBoost = false; boostBtn.classList.remove('on'); } }
+boostBtn.addEventListener('pointerup', endBoost);
+boostBtn.addEventListener('pointercancel', endBoost);
+if ('ontouchstart' in window) boostBtn.style.display = 'block';
+
+// ---------------- AI ----------------
+function aiThink(s) {
+  s.aiT--;
+  const toC = Math.atan2(-s.y, -s.x), dC = Math.hypot(s.x, s.y);
+  // danger: border
+  if (dC > ARENA_R - 190) { s.targetAng = toC + rand(-0.4, 0.4); s.boost = dC > ARENA_R - 110; return; }
+  // danger: other bodies near head
+  const hx = s.x + Math.cos(s.ang) * 34, hy = s.y + Math.sin(s.ang) * 34;
+  for (const o of snakes) {
+    if (o === s || !o.alive) continue;
+    for (let i = 6; i < o.pts.length; i += 5) {
+      const p = o.pts[i], dx = hx - p.x, dy = hy - p.y;
+      if (dx * dx + dy * dy < 34 * 34) { s.targetAng = Math.atan2(hy - p.y + dy, hx - p.x + dx) + rand(-0.5, 0.5); s.boost = Math.random() < 0.35; return; }
+    }
+  }
+  if (s.aiT <= 0) {
+    s.aiT = (18 + Math.random() * 30) | 0;
+    s.aiMode = Math.random() < 0.82 ? 'eat' : 'roam';
+    if (s.aiMode === 'eat') { // nearest orb cluster
+      let best = null, bd = 1e12;
+      for (let i = 0; i < orbs.length; i += 3) { const o = orbs[i], dx = o.x - s.x, dy = o.y - s.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = o; } }
+      if (best) { s.aiTx = best.x; s.aiTy = best.y; }
+    } else { const p = randInArena(500); s.aiTx = p.x; s.aiTy = p.y; }
+    s.boost = Math.random() < 0.10 && s.score > 40;
+  }
+  s.targetAng = Math.atan2(s.aiTy - s.y, s.aiTx - s.x);
+}
+
+// ---------------- simulation ----------------
+function turnToward(s, dt) {
+  let d = s.targetAng - s.ang;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  const m = TURN * dt;
+  s.ang += Math.abs(d) < m ? d : Math.sign(d) * m;
+}
+function stepSnake(s, dt) {
+  const freeBoost = s.isPlayer && s.alwaysBoost; // paid/test mode: always fast, never drains
+  const wantBoost = freeBoost || (s.boost && s.score > 16);
+  const sp = (wantBoost ? BOOST_SPEED : BASE_SPEED) * dt;
+  s.x += Math.cos(s.ang) * sp; s.y += Math.sin(s.ang) * sp;
+  if (wantBoost && !freeBoost) { // drain + drop crumbs
+    s.score -= 0.055 * dt;
+    if (Math.random() < 0.08 * dt && orbs.length < ORB_COUNT + 500) {
+      const tail = s.pts[s.pts.length - 1];
+      orbs.push(makeOrb(tail.x + rand(-4, 4), tail.y + rand(-4, 4), 1));
+    }
+  }
+  const pts = s.pts;
+  // Record a point every ~2 units of head travel. pts[0] must stay FIXED once
+  // recorded (never dragged along with the head), or the gap never accumulates
+  // on high-refresh / irregular frame timing and the trail silently freezes.
+  if (!pts.length) pts.push({ x: s.x, y: s.y });
+  else if (Math.hypot(s.x - pts[0].x, s.y - pts[0].y) >= 2) pts.unshift({ x: s.x, y: s.y });
+  let acc = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const seg = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    if (seg > 60) { pts.length = i; break; } // a jump that long is never a real trail segment: cut it
+    acc += seg;
+    if (acc >= trailLen(s)) { pts.length = i + 1; break; }
+  }
+  if (pts.length > 1400) pts.length = 1400;
+}
+function eatOrbs(s) {
+  const r = radiusOf(s) + 5;
+  for (let i = orbs.length - 1; i >= 0; i--) {
+    const o = orbs[i], dx = o.x - s.x, dy = o.y - s.y;
+    if (dx * dx + dy * dy < (r + o.r) * (r + o.r)) { s.score += o.val; orbs.splice(i, 1); if (orbs.length < ORB_COUNT) { const p = randInArena(); orbs.push(makeOrb(p.x, p.y)); } }
+  }
+}
+function deathDrop(score, orbCount) { // {v, extra}: the first `extra` orbs are worth v+1, the rest v — so the drop total follows T(score): ~26+score up to the cap, then +30*sqrt(overage), diminishing but never decreasing
+  const s = Math.max(0, score | 0);
+  let total = Math.min(26 + s, 1400);
+  if (s > 1374) total += 30 * Math.sqrt(s - 1374);
+  const k = Math.max(1, orbCount);
+  const v = Math.max(1, Math.floor(total / k));
+  return { v, extra: Math.min(k, Math.max(0, Math.round(total) - v * k)) };
+}
+function killSnake(s, byName) {
+  s.alive = false;
+  const n = Math.min(s.pts.length, 26 + (s.score | 0));
+  const dd = deathDrop(s.score, Math.ceil(n / 2));
+  let j = 0;
+  for (let i = 0; i < n; i += 2) { const p = s.pts[i]; if (p) { orbs.push(makeOrb(p.x + rand(-6, 6), p.y + rand(-6, 6), dd.v + (j < dd.extra ? 1 : 0), true)); j++; } }
+  try { feed(s.isPlayer ? T('youDown') : s.name + T('down') + (byName ? T('by') + byName + T('byEnd') : '')); } catch (e) { showErr('feed: ' + (e && e.message)); }
+  if (s.isPlayer) {
+    try { publishNow(); } catch (e) { showErr('pub: ' + (e && e.message)); }
+    try { gameOver(); } catch (e) { showErr('over: ' + (e && e.message)); forceOverlay(); }
+  }
+  else setTimeout(() => {
+    if (!running) return;
+    const idx = snakes.indexOf(s);
+    if (idx < 0) return;
+    if (botCount() > targetBots()) snakes.splice(idx, 1); // enough humans in: retire this bot
+    else { const p = randInArena(300); snakes[idx] = makeSnake(s.name, s.color, false, p.x, p.y); }
+  }, 2600);
+}
+function checkDeaths() {
+  for (const s of snakes) {
+    if (!s.alive) continue;
+    if (s.isPlayer && s.graceUntil && performance.now() < s.graceUntil) continue; // spawn protection
+    if (Math.hypot(s.x, s.y) > ARENA_R - radiusOf(s) * 0.4) { killSnake(s); continue; }
+    for (const o of snakes) {
+      if (!o.alive || o === s) continue; // your own body never kills you (pass-through)
+      const skip = 4;
+      for (let i = skip; i < o.pts.length; i += 3) {
+        const p = o.pts[i], dx = s.x - p.x, dy = s.y - p.y, rr = radiusOf(o) * 0.92;
+        if (dx * dx + dy * dy < rr * rr) { killSnake(s, o === s ? null : o.name); break; }
+      }
+      if (!s.alive) break;
+    }
+  }
+}
+function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function feed(msg) {
+  feedMsgs.push(esc(msg)); if (feedMsgs.length > 4) feedMsgs.shift();
+  document.getElementById('feed').innerHTML = feedMsgs.join('<br>');
+  setTimeout(() => { feedMsgs.shift(); document.getElementById('feed').innerHTML = feedMsgs.join('<br>'); }, 4200);
+}
+
+// ---------------- rendering ----------------
+function drawSnake(s, camX, camY, zoom) {
+  const r = radiusOf(s);
+  const skin = (s.sk != null && s.sk >= 0) ? skinSpritesFor(s.sk) : (s.isPlayer || s.remote) ? skinSprites(s.color) : plainSprites(s.color);
+  const sp = skin.list;
+  const alpha = s.alive ? 0.97 : 0.25;
+  // body: patterned bead segments stamped along the trail, tail first.
+  // Directional patterns (stripe / tiger / scales) rotate with the body.
+  const n = s.pts.length;
+  let lastAng = s.ang || 0, lx = 1e9, ly = 1e9;
+  const stamps = []; // collected tail-first, drawn in the same order below
+  for (let i = n - 1; i >= 0; i -= 2) {
+    const p = s.pts[i];
+    const x = (p.x - camX) * zoom + W / 2, y = (p.y - camY) * zoom + H / 2;
+    if (x < -40 || x > W + 40 || y < -40 || y > H + 40) continue;
+    const tailT = Math.min(1, (n - i) / (n * 0.25 + 1));
+    const rr = Math.max(1.2, r * zoom * (0.35 + 0.65 * tailT)) * 1.14;
+    // Stamps overlap heavily (centres ~1-3 px apart, diameter up to ~90 px):
+    // skip any stamp that would land almost on top of the previous one.
+    const ddx = x - lx, ddy = y - ly;
+    if (ddx * ddx + ddy * ddy < (rr * 0.85) * (rr * 0.85)) continue;
+    lx = x; ly = y;
+    if (skin.dir || skin.mark) {
+      const q = s.pts[Math.max(0, i - 2)];
+      const dx = q.x - p.x, dy = q.y - p.y;
+      if (dx * dx + dy * dy > 0.01) lastAng = Math.atan2(dy, dx);
+    }
+    stamps.push({ x, y, rr, ang: lastAng });
+  }
+  // Sprite choice is anchored at the HEAD: the head disc is sp[0], the body
+  // bead right behind it is sp[1], then sp[2], sp[0], ... So the pattern
+  // order from the head never flips when the snake grows or shortens.
+  for (let j = 0; j < stamps.length; j++) {
+    const st = stamps[j];
+    const spr = sp[(1 + (stamps.length - 1 - j)) % sp.length];
+    ctx.globalAlpha = alpha;
+    if (skin.dir) {
+      const ba = st.ang + (skin.rot || 0);
+      const ca = Math.cos(ba), sa = Math.sin(ba);
+      ctx.setTransform(DPR * ca, DPR * sa, -DPR * sa, DPR * ca, DPR * st.x, DPR * st.y);
+      ctx.drawImage(spr, -st.rr, -st.rr, st.rr * 2, st.rr * 2);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    } else {
+      ctx.drawImage(spr, st.x - st.rr, st.y - st.rr, st.rr * 2, st.rr * 2);
+    }
+  }
+  ctx.globalAlpha = 1;
+  // head (same skin, full size — guarantees the face sits on the body)
+  const hx = (s.x - camX) * zoom + W / 2, hy = (s.y - camY) * zoom + H / 2;
+  const hr = r * zoom * 1.14;
+  ctx.globalAlpha = alpha;
+  if (skin.dir) {
+    const ha = s.ang + (skin.rot || 0);
+    const ca = Math.cos(ha), sa = Math.sin(ha);
+    ctx.setTransform(DPR * ca, DPR * sa, -DPR * sa, DPR * ca, DPR * hx, DPR * hy);
+    ctx.drawImage(sp[0], -hr, -hr, hr * 2, hr * 2);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  } else {
+    ctx.drawImage(sp[0], hx - hr, hy - hr, hr * 2, hr * 2);
+  }
+  ctx.globalAlpha = 1;
+  // front marks (e.g. Sukkaran's star): drawn over the body on the travel side
+  // of each sp[0] bead and of the head, so the next bead never covers them.
+  if (skin.mark) {
+    ctx.globalAlpha = alpha;
+    const drawMark = (cx, cy, ang, size) => {
+      const ca = Math.cos(ang + Math.PI / 2), sa = Math.sin(ang + Math.PI / 2);
+      ctx.setTransform(DPR * ca, DPR * sa, -DPR * sa, DPR * ca, DPR * cx, DPR * cy);
+      ctx.drawImage(skin.mark, -size / 2, -size / 2, size, size);
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    };
+    for (let j = 0; j < stamps.length; j++) {
+      if ((1 + (stamps.length - 1 - j)) % sp.length !== 0) continue;
+      const st = stamps[j];
+      drawMark(st.x + Math.cos(st.ang) * st.rr * 0.52, st.y + Math.sin(st.ang) * st.rr * 0.52, st.ang, st.rr * 1.05);
+    }
+    drawMark(hx + Math.cos(s.ang) * hr * 0.48, hy + Math.sin(s.ang) * hr * 0.48, s.ang, hr * 1.0);
+    ctx.globalAlpha = 1;
+  }
+  // default head eyes — the eye switch's OFF applies only to the player's own snake; other snakes always keep theirs (Akira 2026-12-08)
+  if (skinEye || !s.isPlayer) {
+    const ex = Math.cos(s.ang), ey = Math.sin(s.ang), px = -ey, py = ex;
+    for (const sgn of [-1, 1]) {
+      const cx = hx + (ex * r * 0.45 + px * sgn * r * 0.42) * zoom, cy = hy + (ey * r * 0.45 + py * sgn * r * 0.42) * zoom;
+      ctx.beginPath(); ctx.arc(cx, cy, Math.max(1.6, r * 0.30 * zoom), 0, 6.29); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx + ex * r * 0.12 * zoom, cy + ey * r * 0.12 * zoom, Math.max(0.9, r * 0.15 * zoom), 0, 6.29); ctx.fillStyle = '#10131f'; ctx.fill();
+    }
+  }
+  // name (soft dark shadow keeps it readable on the light lake surface)
+  ctx.font = `600 ${Math.max(10, 12 * zoom)}px sans-serif`; ctx.textAlign = 'center';
+  ctx.save();
+  ctx.shadowColor = 'rgba(3,43,40,0.65)'; ctx.shadowBlur = 4;
+  ctx.fillStyle = s.isPlayer ? '#ffd76a' : 'rgba(255,255,255,0.94)';
+  ctx.fillText(s.name, hx, hy - r * zoom - 8);
+  ctx.restore();
+}
+
+// ---- whole-arena scope view (top-screen switch): own position + enemy trails ----
+function drawScopeMap(zoom) {
+  if (!player) return;
+  const R = 76, cx = R + 14, cy = H - R - 88; // bottom-left, above the kill feed
+  const ccx = 0, ccy = 0; // always the whole arena
+  const k = R / ARENA_R;
+  const mx = wx => cx + (wx - ccx) * k, my = wy => cy + (wy - ccy) * k;
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 6.29);
+  ctx.fillStyle = 'rgba(10,40,36,0.55)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(240,255,250,0.75)'; ctx.stroke();
+  ctx.clip();
+  const vw = (W / zoom) * k, vh = (H / zoom) * k;
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 1;
+  ctx.strokeRect(mx(player.x) - vw / 2, my(player.y) - vh / 2, vw, vh);
+  const trail = (s, col, w) => {
+    if (!s.pts || s.pts.length < 2) {
+      ctx.beginPath(); ctx.arc(mx(s.x), my(s.y), 2.5, 0, 6.29); ctx.fillStyle = col; ctx.fill(); return;
+    }
+    ctx.beginPath();
+    for (let i = 0; i < s.pts.length; i += 4) { const q = s.pts[i]; if (i === 0) ctx.moveTo(mx(q.x), my(q.y)); else ctx.lineTo(mx(q.x), my(q.y)); }
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  };
+  for (const s of snakes) { if (s === player || !s.alive) continue; trail(s, s.color || '#ccc', 2); }
+  for (const r of remoteRenderList()) { if (!r.alive) continue; trail(r, r.color || '#ccc', 2); }
+  trail(player, '#ffffff', 2.5);
+  ctx.restore();
+  const px = mx(player.x), py = my(player.y);
+  ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px + Math.cos(player.ang) * 11, py + Math.sin(player.ang) * 11);
+  ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(px, py, 5, 0, 6.29); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#111'; ctx.stroke();
+}
+function draw() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#17554e'; ctx.fillRect(0, 0, W, H); // deep lake outside the arena
+  if (!player) return;
+  const zoom = Math.max(0.72, Math.min(1.05, 76 / (radiusOf(player) * 2 + 40))); // gentler pull-back, one notch stronger (v28): big snakes keep more on-screen speed
+  const camX = player.x, camY = player.y;
+  const acx = (0 - camX) * zoom + W / 2, acy = (0 - camY) * zoom + H / 2, ar = ARENA_R * zoom;
+  // lake surface
+  const lg = ctx.createRadialGradient(acx, acy, ar * 0.08, acx, acy, ar);
+  lg.addColorStop(0, '#abdfd3'); lg.addColorStop(0.55, '#8cd0c0'); lg.addColorStop(1, '#6db7a7');
+  ctx.beginPath(); ctx.arc(acx, acy, ar, 0, 6.29); ctx.fillStyle = lg; ctx.fill();
+  // faint hexagon pattern fixed to the world, clipped to the arena
+  ctx.save();
+  ctx.beginPath(); ctx.arc(acx, acy, ar, 0, 6.29); ctx.clip();
+  const tile = hexTile(), tw = tile.width, th = tile.height;
+  const offx = ((acx % tw) + tw) % tw, offy = ((acy % th) + th) % th;
+  for (let x = offx - tw; x < W; x += tw) for (let y = offy - th; y < H; y += th) ctx.drawImage(tile, x, y);
+  ctx.restore();
+  // arena border (soft shoreline)
+  ctx.beginPath(); ctx.arc(acx, acy, ar, 0, 6.29);
+  ctx.strokeStyle = 'rgba(240,255,250,0.85)'; ctx.lineWidth = 4; ctx.stroke();
+  ctx.beginPath(); ctx.arc(acx, acy, ar, 0, 6.29);
+  ctx.strokeStyle = 'rgba(190,240,225,0.16)'; ctx.lineWidth = 24; ctx.stroke();
+  // orbs
+  const t = performance.now() / 380;
+  for (const o of orbs) {
+    const x = (o.x - camX) * zoom + W / 2, y = (o.y - camY) * zoom + H / 2;
+    if (x < -20 || x > W + 20 || y < -20 || y > H + 20) continue;
+    const rr = o.r * zoom * (1 + 0.16 * Math.sin(t + o.pulse));
+    ctx.beginPath(); ctx.arc(x, y, rr * 1.9, 0, 6.29); ctx.fillStyle = o.color; ctx.globalAlpha = 0.16; ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, rr, 0, 6.29); ctx.globalAlpha = 0.95; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const sorted = [...snakes, ...remoteRenderList()].sort((a, b) => radiusOf(a) - radiusOf(b));
+  for (const s of sorted) drawSnake(s, camX, camY, zoom);
+  // virtual joystick indicator (touch steering)
+  if (joy) {
+    const dx = joy.x - joy.ox, dy = joy.y - joy.oy, len = Math.hypot(dx, dy) || 1, cl = Math.min(len, 52);
+    const kx = joy.ox + dx / len * cl, ky = joy.oy + dy / len * cl;
+    ctx.beginPath(); ctx.arc(joy.ox, joy.oy, 52, 0, 6.29); ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(kx, ky, 24, 0, 6.29); ctx.fillStyle = 'rgba(255,255,255,0.38)'; ctx.fill();
+  }
+  if (scopeOn) drawScopeMap(zoom);
+}
+
+// ---------------- HUD ----------------
+const lenEl = document.getElementById('lenNow'), rankEl = document.getElementById('rankNow'), boardEl = document.getElementById('boardRows');
+let hudT = 0;
+function hud(now) {
+  if (now - hudT < 220) return; hudT = now;
+  const entries = snakes.filter(s => s.alive).map(s => ({ name: s.name, score: s.score, me: s.isPlayer, ref: s }));
+  for (const r of activeRemotes()) entries.push({ name: r.name, score: r.score, me: false, ref: null });
+  entries.sort((a, b) => b.score - a.score);
+  lenEl.textContent = Math.floor(player.score);
+  rankEl.textContent = player.alive ? (entries.findIndex(e => e.ref === player) + 1) + ' / ' + entries.length : '-';
+  boardEl.innerHTML = entries.slice(0, 5).map((s, i) =>
+    `<div class="${s.me ? 'me' : ''}">${i + 1}. ${esc(s.name)}　${Math.floor(s.score)}</div>`).join('');
+  const onEl = document.getElementById('onNow');
+  if (onEl) onEl.textContent = onlineReady ? '　' + T('online') + ' ' + (1 + remotes.size) : '';
+}
+
+// ---------------- main loop ----------------
+let last = 0, fpsEMA = 60, frameNo = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  frameNo++;
+  if (last) fpsEMA = fpsEMA * 0.95 + (1000 / Math.max(1, now - last)) * 0.05;
+  const dt = Math.min(4.5, last ? (now - last) / 16.7 : 1); last = now; // clamp 4.5: real-time down to ~13 fps (substepped below)
+  if (running && player) {
+    try {
+      if (joy) {
+        const jdx = joy.x - joy.ox, jdy = joy.y - joy.oy;
+        if (jdx * jdx + jdy * jdy > 14 * 14) player.targetAng = Math.atan2(jdy, jdx); // small dead zone: keep heading
+      } else if (mousePt) {
+        const pdx = mousePt.x - W / 2, pdy = mousePt.y - H / 2;
+        if (pdx * pdx + pdy * pdy > 30 * 30) player.targetAng = Math.atan2(pdy, pdx); // dead zone near center: keep heading
+      }
+      player.boost = touchBoost || mouseDown; // touch steering alone is NOT boost
+      for (const s of snakes) if (s.alive && !s.isPlayer) aiThink(s);
+      // Substep the simulation (max 1.5 dt each) so a low frame rate slows
+      // nothing down: physics steps stay small, so no tunnelling, while the
+      // total distance per real second stays correct.
+      const nSub = Math.max(1, Math.min(3, Math.ceil(dt / 1.5))), sdt = dt / nSub;
+      for (let k = 0; k < nSub; k++) {
+        for (const s of snakes) {
+          if (!s.alive) continue;
+          turnToward(s, sdt); stepSnake(s, sdt); eatOrbs(s);
+        }
+        checkDeaths();
+      }
+      stepRemotes(dt);
+      checkRemoteDeaths();
+      hud(now);
+    } catch (e) { showErr('loop: ' + (e && e.message)); }
+  }
+  draw();
+}
+requestAnimationFrame(loop);
+
+// ---------------- BGM (WebAudio synthesis) ----------------
+// Melody of "Party Pooper" (Leon Riskin), transcribed from the song and
+// re-synthesized here with a shamisen-like plucked-string sound
+// (Karplus-Strong); the original audio is not used. Tempo about 120 BPM.
+// Event times are seconds within one 24-second loop, with the song's
+// own timing and accents: [time, midi, volume].
+let bgmOn = true;
+try { bgmOn = localStorage.getItem('snakeBgm') !== 'off'; } catch (e) {}
+let actx = null, master = null, bgmTimer = null, bgmLoopStart = 0, bgmLeadIdx = 0, bgmBassIdx = 0, bgmEvt = 0;
+const BGM_LOOP = 77.0;
+const BGM_LEAD=[[0.465,72,0.41],[0.817,72,0.40],[0.981,74,0.35],[1.319,73,0.30],[1.481,74,0.44],[1.82,68,0.32],[1.983,74,0.37],[2.321,70,0.39],[2.483,72,0.37],[2.823,70,0.31],[2.971,73,0.37],[3.486,74,0.53],[3.973,73,0.33],[4.489,73,0.45],[4.976,74,0.41],[5.463,62,0.51],[5.979,74,0.38],[6.33,72,0.37],[6.493,70,0.37],[6.832,74,0.31],[6.981,72,0.40],[7.482,63,0.66],[7.983,79,0.52],[8.484,72,0.59],[8.985,78,0.43],[9.487,72,0.34],[9.975,79,0.43],[10.462,72,0.36],[10.963,59,0.34],[11.491,72,0.53],[11.817,74,0.43],[11.979,75,0.31],[12.317,72,0.39],[12.48,79,0.61],[12.819,84,0.44],[12.981,78,0.34],[13.469,72,0.36],[13.983,79,0.56],[14.471,72,0.42],[14.973,50,0.39],[15.473,72,0.30],[16.503,72,0.39],[16.963,50,0.33],[17.465,72,0.41],[18.494,69,0.46],[18.969,55,0.39],[19.483,62,0.33],[19.984,86,0.25],[20.485,71,0.33],[20.973,51,0.36],[21.323,67,0.31],[21.499,70,0.40],[21.823,74,0.29],[22,72,0.35],[22.325,70,0.37],[22.487,74,0.36],[22.827,70,0.32],[22.975,67,0.35],[23.489,72,0.39],[23.829,74,0.38],[23.991,70,0.31],[24.465,72,0.41],[24.817,72,0.40],[24.981,74,0.35],[25.319,73,0.30],[25.481,74,0.44],[25.82,68,0.32],[25.983,74,0.37],[26.321,70,0.39],[26.483,72,0.37],[26.823,70,0.31],[26.971,73,0.37],[27.486,74,0.53],[27.973,73,0.33],[28.489,73,0.45],[28.976,74,0.41],[29.463,62,0.51],[29.979,74,0.38],[30.33,72,0.37],[30.493,70,0.37],[30.832,74,0.31],[30.981,72,0.40],[31.482,63,0.66],[31.983,79,0.52],[32.484,72,0.59],[32.985,78,0.43],[33.487,72,0.34],[33.975,79,0.43],[34.462,72,0.36],[34.963,59,0.34],[35.491,72,0.53],[35.817,74,0.43],[35.979,75,0.31],[36.317,72,0.39],[36.48,79,0.61],[36.819,84,0.44],[36.981,78,0.34],[37.469,72,0.36],[37.983,79,0.56],[38.471,72,0.42],[38.973,50,0.39],[39.473,72,0.30],[40.503,72,0.39],[40.963,50,0.33],[41.465,72,0.41],[42.494,69,0.46],[42.969,55,0.39],[43.483,62,0.33],[43.984,86,0.25],[44.485,71,0.33],[44.973,51,0.36],[45.323,67,0.31],[45.499,70,0.40],[45.823,74,0.29],[46,72,0.35],[46.325,70,0.37],[46.487,74,0.36],[46.827,70,0.32],[46.975,67,0.35],[47.489,72,0.39],[47.829,74,0.38],[47.991,70,0.31],[48.465,72,0.41],[48.817,72,0.40],[48.981,74,0.35],[49.319,73,0.30],[49.481,74,0.44],[49.82,68,0.32],[49.983,74,0.37],[50.321,70,0.39],[50.483,72,0.37],[50.823,70,0.31],[50.971,73,0.37],[51.486,74,0.53],[51.973,73,0.33],[52.489,73,0.45],[52.976,74,0.41],[53.463,62,0.51],[53.979,74,0.38],[54.33,72,0.37],[54.493,70,0.37],[54.832,74,0.31],[54.981,72,0.40],[55.482,63,0.66],[55.983,79,0.52],[56.484,72,0.59],[56.985,78,0.43],[57.487,72,0.34],[57.975,79,0.43],[58.462,72,0.36],[58.963,59,0.34],[59.491,72,0.53],[59.817,74,0.43],[59.979,75,0.31],[60.317,72,0.39],[60.48,79,0.61],[60.819,84,0.44],[60.981,78,0.34],[61.469,72,0.36],[61.983,79,0.56],[62.471,72,0.42],[62.973,50,0.39],[63.473,72,0.30],[64.503,72,0.39],[64.963,50,0.33],[65.465,72,0.41],[66.494,69,0.46],[66.969,55,0.39],[67.483,62,0.33],[67.984,86,0.25],[68.485,71,0.33],[68.973,51,0.36],[69.323,67,0.31],[69.499,70,0.40],[69.823,74,0.29],[70,72,0.35],[70.325,70,0.37],[70.487,74,0.36],[70.827,70,0.32],[70.975,67,0.35],[71.489,72,0.39],[71.829,74,0.38],[71.991,70,0.31],[72.465,72,0.41],[72.817,72,0.40],[72.981,74,0.35],[73.319,73,0.30],[73.481,74,0.44],[73.82,68,0.32],[73.983,74,0.37],[74.321,70,0.39],[74.483,72,0.37],[74.823,70,0.31],[74.971,73,0.37],[75.486,74,0.53],[75.973,73,0.33],[76.489,73,0.45],[76.976,74,0.41]];
+const BGM_BASS=[[0.493,63,0.15],[0.981,48,0.26],[1.481,63,0.20],[1.983,43,0.16],[2.471,63,0.20],[2.809,63,0.18],[2.985,50,0.22],[3.459,62,0.15],[3.987,45,0.17],[4.489,61,0.18],[4.976,55,0.32],[5.463,62,0.16],[5.992,50,0.18],[6.479,62,0.19],[6.805,54,0.18],[7.482,63,0.19],[7.983,43,0.21],[8.484,63,0.19],[8.985,48,0.24],[9.459,63,0.15],[9.988,43,0.17],[10.462,63,0.20],[21.092,48,0.12],[21.309,60,0.12],[21.485,63,0.14],[21.987,43,0.16],[22.325,63,0.12],[22.46,62,0.18],[22.813,63,0.11],[22.975,48,0.22],[23.489,63,0.15],[23.815,62,0.12],[23.977,43,0.18],[24.493,63,0.15],[24.981,48,0.26],[25.481,63,0.20],[25.983,43,0.16],[26.471,63,0.20],[26.809,63,0.18],[26.985,50,0.22],[27.459,62,0.15],[27.987,45,0.17],[28.489,61,0.18],[28.976,55,0.32],[29.463,62,0.16],[29.992,50,0.18],[30.479,62,0.19],[30.805,54,0.18],[31.482,63,0.19],[31.983,43,0.21],[32.484,63,0.19],[32.985,48,0.24],[33.459,63,0.15],[33.988,43,0.17],[34.462,63,0.20],[45.092,48,0.12],[45.309,60,0.12],[45.485,63,0.14],[45.987,43,0.16],[46.325,63,0.12],[46.46,62,0.18],[46.813,63,0.11],[46.975,48,0.22],[47.489,63,0.15],[47.815,62,0.12],[47.977,43,0.18],[48.493,63,0.15],[48.981,48,0.26],[49.481,63,0.20],[49.983,43,0.16],[50.471,63,0.20],[50.809,63,0.18],[50.985,50,0.22],[51.459,62,0.15],[51.987,45,0.17],[52.489,61,0.18],[52.976,55,0.32],[53.463,62,0.16],[53.992,50,0.18],[54.479,62,0.19],[54.805,54,0.18],[55.482,63,0.19],[55.983,43,0.21],[56.484,63,0.19],[56.985,48,0.24],[57.459,63,0.15],[57.988,43,0.17],[58.462,63,0.20],[69.092,48,0.12],[69.309,60,0.12],[69.485,63,0.14],[69.987,43,0.16],[70.325,63,0.12],[70.46,62,0.18],[70.813,63,0.11],[70.975,48,0.22],[71.489,63,0.15],[71.815,62,0.12],[71.977,43,0.18],[72.493,63,0.15],[72.981,48,0.26],[73.481,63,0.20],[73.983,43,0.16],[74.471,63,0.20],[74.809,63,0.18],[74.985,50,0.22],[75.459,62,0.15],[75.987,45,0.17],[76.489,61,0.18],[76.976,55,0.32]];
+function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+const ksCache = {};
+function ksBuffer(m) {
+  if (ksCache[m]) return ksCache[m];
+  const sr = actx.sampleRate, f = midiHz(m), D = Math.max(2, Math.round(sr / f));
+  const len = Math.floor(sr * 1.0);
+  const buf = actx.createBuffer(1, len, sr), out = buf.getChannelData(0);
+  const ring = new Float32Array(D);
+  let prev = Math.random() * 2 - 1;
+  for (let i = 0; i < D; i++) { const v = Math.random() * 2 - 1; ring[i] = v - prev; prev = v; }
+  let g = 0.996 - (m - 60) * 0.0006; g = Math.min(0.997, Math.max(0.985, g));
+  let idx = 0;
+  for (let n = 0; n < len; n++) {
+    const cur = ring[idx], nxt = ring[(idx + 1) % D];
+    ring[idx] = g * 0.5 * (cur + nxt);
+    out[n] = cur;
+    idx = (idx + 1) % D;
+  }
+  const cl = Math.floor(sr * 0.004);
+  for (let n = 0; n < cl; n++) out[n] += (Math.random() * 2 - 1) * Math.exp(-n / (0.0012 * sr)) * 0.9;
+  const kl = Math.floor(sr * 0.03);
+  for (let n = 0; n < kl; n++) out[n] += Math.sin(2 * Math.PI * 180 * n / sr) * Math.exp(-n / (0.008 * sr)) * 0.25;
+  ksCache[m] = buf;
+  return buf;
+}
+function pluck(m, t, vol) {
+  const src = actx.createBufferSource(); src.buffer = ksBuffer(m);
+  const g = actx.createGain(); g.gain.value = vol;
+  src.connect(g); g.connect(master);
+  src.start(t);
+}
+function bassThump(m, t, vol) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = 'sine'; o.frequency.value = midiHz(m);
+  const o2 = actx.createOscillator(), g2 = actx.createGain();
+  o2.type = 'sine'; o2.frequency.value = midiHz(m) * 2;
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  g2.gain.setValueAtTime(vol * 0.35, t);
+  g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.connect(g); g.connect(master); o2.connect(g2); g2.connect(master);
+  o.start(t); o.stop(t + 0.32); o2.start(t); o2.stop(t + 0.32);
+}
+function bgmTick() {
+  const horizon = actx.currentTime + 0.18;
+  for (;;) {
+    const lt = BGM_LEAD[bgmLeadIdx], bt = BGM_BASS[bgmBassIdx];
+    const lWhen = lt ? bgmLoopStart + lt[0] : Infinity;
+    const bWhen = bt ? bgmLoopStart + bt[0] : Infinity;
+    const when = Math.min(lWhen, bWhen);
+    if (when > horizon) break;
+    const at = Math.max(when, actx.currentTime);
+    if (lWhen <= bWhen) { pluck(lt[1], at, lt[2] * 0.9); bgmLeadIdx++; }
+    else { bassThump(bt[1], at, bt[2]); bgmBassIdx++; }
+    bgmEvt++;
+    if (bgmLeadIdx >= BGM_LEAD.length && bgmBassIdx >= BGM_BASS.length) {
+      bgmLeadIdx = 0; bgmBassIdx = 0; bgmLoopStart += BGM_LOOP;
+    }
+  }
+}
+function bgmStart() {
+  if (!bgmOn) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!actx) { actx = new AC(); master = actx.createGain(); master.gain.value = 0.9; master.connect(actx.destination); }
+  if (actx.state === 'suspended') actx.resume();
+  if (bgmTimer) return;
+  bgmLeadIdx = 0; bgmBassIdx = 0; bgmEvt = 0;
+  bgmLoopStart = actx.currentTime + 0.06;
+  bgmTimer = setInterval(bgmTick, 42);
+}
+function bgmStop() {
+  if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  if (actx) actx.suspend();
+}
+function refreshBgmBtns() {
+  document.querySelectorAll('.bgmbtn').forEach(b => { b.textContent = bgmOn ? T('bgmOn') : T('bgmOff'); });
+}
+function toggleBgm() {
+  bgmOn = !bgmOn;
+  try { localStorage.setItem('snakeBgm', bgmOn ? 'on' : 'off'); } catch (e) {}
+  refreshBgmBtns();
+  if (bgmOn) bgmStart(); else bgmStop();
+}
+
+// ---------------- online co-play (Realtime Database for presence; Firestore only for scores) ----------------
+// Other players who are in the game appear in the same arena; AI fills the rest.
+// Orbs and AI snakes stay local to each client; only player snakes are shared.
+// If Firebase cannot be reached, the game simply runs solo.
+const FB_CONFIG = {
+  apiKey: "AIzaSyBsIRq3XTsDkIFj4sxzmGS9DgT53b2VMUs",
+  authDomain: "moco-othello-6e5c4.firebaseapp.com",
+  projectId: "moco-othello-6e5c4",
+  databaseURL: "https://moco-othello-6e5c4-default-rtdb.asia-southeast1.firebasedatabase.app",
+  storageBucket: "moco-othello-6e5c4.firebasestorage.app",
+  messagingSenderId: "276791873988",
+  appId: "1:276791873988:web:38b42f081c22e6361c5491"
+};
+let myId = null;
+try { myId = localStorage.getItem('snakePlayerId'); if (!myId) { myId = 'p' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36); localStorage.setItem('snakePlayerId', myId); } } catch (e) { myId = 'p' + Date.now().toString(36); }
+let fbDb = null, rtDb = null, presenceRef = null, myRef = null, onlineReady = false;
+const remotes = new Map(); // id -> {name,color,score,alive,x,y,ang,pts,dispX,dispY,seenAt,droppedOrbs}
+function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+function startSync() {
+  loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js')
+    .then(() => loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'))
+    .then(() => loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js'))
+    .then(() => {
+      firebase.initializeApp(FB_CONFIG);
+      fbDb = firebase.firestore(); // scores only (snakeScores); presence moved to RTDB (bandwidth-metered, not write-count-metered)
+      rtDb = firebase.database();
+      presenceRef = rtDb.ref('snakePlayers');
+      myRef = presenceRef.child(myId);
+      onlineReady = true;
+      loadSkinRemote();
+      const onRemote = snap => {
+        const id = snap.key;
+        if (!id || id === myId) return;
+        const d = snap.val();
+        const now = Date.now();
+        if (!d || now - (d.t || 0) > 6000) return; // stale = gone
+        let r = remotes.get(id);
+        if (!r) { r = { dispX: d.x, dispY: d.y, droppedOrbs: false }; remotes.set(id, r); }
+        const wasAlive = r.alive;
+        Object.assign(r, { name: d.name, color: d.color, sk: (typeof d.sk === 'number' && d.sk >= 0) ? d.sk : null, score: d.score || 0, alive: !!d.alive,
+                           x: d.x, y: d.y, ang: d.ang || 0, seenAt: now,
+                           pts: decodePts(d.pts) });
+        if (wasAlive && !r.alive && !r.droppedOrbs) { // they died on their screen: drop their orbs here too
+          r.droppedOrbs = true;
+          const dd = deathDrop(r.score, Math.ceil(r.pts.length / 2));
+          let j = 0;
+          for (let i = 0; i < r.pts.length; i += 2) { orbs.push(makeOrb(r.pts[i].x + rand(-6, 6), r.pts[i].y + rand(-6, 6), dd.v + (j < dd.extra ? 1 : 0), true)); j++; }
+          feed(r.name + T('down'));
+        }
+        if (r.alive) r.droppedOrbs = false;
+        topUpBots();
+      };
+      presenceRef.on('child_added', onRemote);
+      presenceRef.on('child_changed', onRemote);
+      presenceRef.on('child_removed', snap => { remotes.delete(snap.key); topUpBots(); });
+      try { myRef.onDisconnect().remove(); } catch (e) {} // server removes my node if the connection drops
+      setInterval(publishNow, 200);
+      setInterval(() => { const now = Date.now(); for (const [id, r] of remotes) if (now - r.seenAt > 6000) remotes.delete(id); }, 2500);
+    })
+    .catch(() => { /* offline: solo mode */ });
+}
+function encodePts(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length && out.length < 440; i += 3) { out.push(Math.round(pts[i].x), Math.round(pts[i].y)); }
+  return out;
+}
+function decodePts(arr) {
+  const out = [];
+  if (!arr) return out;
+  const a = Array.isArray(arr) ? arr : Object.keys(arr).sort((x, y) => x - y).map(k => arr[k]); // RTDB may return numeric-keyed objects
+  for (let i = 0; i + 1 < a.length; i += 2) out.push({ x: a[i], y: a[i + 1] });
+  return out;
+}
+function publishNow() {
+  if (!onlineReady || !myRef || !player || !running) return;
+  try {
+    myRef.set({
+      name: player.name, color: player.color, sk: (player.sk == null ? -1 : player.sk),
+      x: Math.round(player.x), y: Math.round(player.y), ang: Math.round(player.ang * 100) / 100,
+      score: Math.floor(player.score), alive: player.alive,
+      pts: encodePts(player.pts), t: Date.now()
+    }).catch(() => {});
+  } catch (e) {}
+}
+function leaveOnline() {
+  if (myRef) { try { myRef.remove().catch(() => {}); } catch (e) {} }
+}
+window.addEventListener('pagehide', leaveOnline);
+function activeRemotes() { return [...remotes.values()].filter(r => r.alive); }
+function targetBots() { return Math.max(3, BOT_COUNT - activeRemotes().length); }
+function botCount() { return snakes.filter(s => !s.isPlayer).length; }
+function topUpBots() {
+  if (!running) return;
+  if (botCount() < targetBots()) {
+    const p = randInArena(300), i = snakes.filter(s => !s.isPlayer).length;
+    snakes.push(makeSnake(botNames()[i % botNames().length], COLORS[i % COLORS.length], false, p.x, p.y));
+  }
+}
+function remoteRenderList() {
+  const out = [];
+  for (const r of remotes.values()) {
+    const dx = r.dispX - r.x, dy = r.dispY - r.y;
+    out.push({ name: r.name, color: r.color, sk: r.sk, remote: true, isPlayer: false, alive: r.alive,
+               x: r.dispX, y: r.dispY, ang: r.ang, score: r.score,
+               pts: r.pts.map(p => ({ x: p.x + dx, y: p.y + dy })) });
+  }
+  return out;
+}
+function stepRemotes(dt) {
+  const k = Math.min(1, dt * 7);
+  for (const r of remotes.values()) { r.dispX += (r.x - r.dispX) * k; r.dispY += (r.y - r.dispY) * k; }
+}
+function checkRemoteDeaths() {
+  if (!player || !player.alive) return;
+  if (player.graceUntil && performance.now() < player.graceUntil) return; // spawn protection
+  for (const r of remotes.values()) {
+    if (!r.alive) continue;
+    const rr = radiusOf(r) * 0.92;
+    for (let i = 4; i < r.pts.length; i += 3) {
+      const dx = player.x - r.pts[i].x, dy = player.y - r.pts[i].y;
+      if (dx * dx + dy * dy < rr * rr) { killSnake(player, r.name); publishNow(); return; }
+    }
+  }
+}
+
+// ---------------- high scores (this device, every run, top 10 overall) ----------------
+let lastEntry = null;
+// One row per person: keep only each name's best score (earliest date wins a tie).
+function collapseScores(list) {
+  const best = new Map();
+  for (const e of list) {
+    const cur = best.get(e.name);
+    if (!cur || e.score > cur.score || (e.score === cur.score && e.date < cur.date)) best.set(e.name, e);
+  }
+  return [...best.values()].sort((a, b) => b.score - a.score || a.date - b.date);
+}
+function loadHighScores() {
+  try {
+    const list = JSON.parse(localStorage.getItem('snakeHighScores') || '[]');
+    if (!Array.isArray(list)) return [];
+    const clean = list.filter(e => e && typeof e.name === 'string' && typeof e.score === 'number')
+               .map(e => ({ name: e.name, score: e.score, date: typeof e.date === 'number' ? e.date : 0 }));
+    return collapseScores(clean);
+  } catch (e) { return []; }
+}
+function recordHighScore() {
+  const sc = Math.floor(player.score);
+  if (sc > 0) {
+    lastEntry = { name: player.name, score: sc, date: Date.now() };
+    const list = collapseScores(loadHighScores().concat([lastEntry])); // one row per person: best only
+    try { localStorage.setItem('snakeHighScores', JSON.stringify(list.slice(0, 30))); } catch (e) {}
+  }
+  renderHighScores();
+}
+function renderHighScores() {
+  const el = document.getElementById('hsList');
+  if (!el) return;
+  const t = document.getElementById('hsTitle'); if (t) t.textContent = T('hs');
+  const list = loadHighScores();
+  el.innerHTML = list.length
+    ? list.slice(0, 20).map((e, i) => `<div class="${lastEntry && e.name === lastEntry.name && e.score === lastEntry.score && e.date === lastEntry.date ? 'me' : ''}">${i + 1}. ${esc(e.name)}　${e.score}</div>`).join('')
+    : '<div>-</div>';
+}
+
+// ---------------- shared high scores (Firestore: snakeScores) ----------------
+// One document per player (doc id = player id) holding only their BEST
+// score; the game-over table shows everyone's top 20, highest first, with
+// the player's own row highlighted. If the shared list cannot be loaded,
+// the local list simply stays.
+let fbScores = null;
+function scoresCol() {
+  if (fbScores) return fbScores;
+  if (fbDb) { try { fbScores = fbDb.collection('snakeScores'); } catch (e) { fbScores = null; } }
+  return fbScores;
+}
+// The best score is kept in localStorage as "pending" until the server
+// confirms it holds at least that much. A failed write (network, app closed,
+// quota) is therefore retried at the next game over and on the next launch.
+// The write itself is a transaction that never lowers the value already on
+// the server, so a fresh or cleared device can no longer erase a higher
+// score by overwriting it with a lower local best.
+function pendingBest() {
+  try { const p = JSON.parse(localStorage.getItem('snakePendingBest') || 'null'); return (p && typeof p.score === 'number' && p.score > 0) ? p : null; } catch (e) { return null; }
+}
+function healLocalFromServer(name, score) {
+  if (!name || !(score > 0)) return;
+  const list = loadHighScores();
+  const row = list.find(e => e.name === name);
+  if (row && row.score >= score) return;
+  const merged = collapseScores(list.concat([{ name, score, date: row ? row.date : Date.now() }]));
+  try { localStorage.setItem('snakeHighScores', JSON.stringify(merged.slice(0, 30))); } catch (e) {}
+}
+// Score docs are keyed by the Pi username when signed in with Pi: the Pi
+// uid differs between app registrations (testnet app vs mainnet app), so
+// keying by uid split one person's best into one row per app. The username
+// is the same in every app. Without Pi sign-in, fall back to the local id.
+// The player's country (ISO alpha-2), looked up once per page load from a
+// public IP geolocation service and stored with the score; the board shows
+// it as a 3-letter code in parentheses after the name. It is approximate:
+// it follows the connection's IP address, so a VPN shows the VPN's country.
+let myCountry = '', myIp = '';
+(function detectCountry() {
+  const done = (c, ip) => { if (c && /^[A-Z]{2}$/.test(c)) myCountry = c; if (ip) myIp = String(ip); };
+  fetch('https://api.country.is/').then(r => r.json()).then(j => { if (j && j.country) done(j.country, j.ip); else throw new Error('no country'); })
+    .catch(() => fetch('https://ipwho.is/').then(r => r.json()).then(j => { if (j && j.country_code) done(j.country_code, j.ip); }).catch(() => {}));
+})();
+const CC3 = { JP: 'JPN', US: 'USA', KR: 'KOR', CN: 'CHN', TW: 'TWN', HK: 'HKG', IN: 'IND', ID: 'IDN', VN: 'VNM', PH: 'PHL', TH: 'THA', MY: 'MYS', SG: 'SGP', BD: 'BGD', PK: 'PAK', LK: 'LKA', NP: 'NPL', MM: 'MMR', KH: 'KHM', LA: 'LAO', BN: 'BRN', MN: 'MNG', AU: 'AUS', NZ: 'NZL', GB: 'GBR', IE: 'IRL', FR: 'FRA', DE: 'DEU', IT: 'ITA', ES: 'ESP', PT: 'PRT', NL: 'NLD', BE: 'BEL', LU: 'LUX', CH: 'CHE', AT: 'AUT', SE: 'SWE', NO: 'NOR', DK: 'DNK', FI: 'FIN', IS: 'ISL', PL: 'POL', CZ: 'CZE', SK: 'SVK', HU: 'HUN', RO: 'ROU', BG: 'BGR', GR: 'GRC', HR: 'HRV', SI: 'SVN', RS: 'SRB', BA: 'BIH', ME: 'MNE', MK: 'MKD', AL: 'ALB', EE: 'EST', LV: 'LVA', LT: 'LTU', UA: 'UKR', BY: 'BLR', RU: 'RUS', TR: 'TUR', IL: 'ISR', PS: 'PSE', JO: 'JOR', LB: 'LBN', SY: 'SYR', IQ: 'IRQ', IR: 'IRN', SA: 'SAU', AE: 'ARE', QA: 'QAT', KW: 'KWT', OM: 'OMN', BH: 'BHR', YE: 'YEM', EG: 'EGY', LY: 'LBY', TN: 'TUN', DZ: 'DZA', MA: 'MAR', NG: 'NGA', GH: 'GHA', CI: 'CIV', CM: 'CMR', KE: 'KEN', TZ: 'TZA', UG: 'UGA', ET: 'ETH', ZA: 'ZAF', AO: 'AGO', MZ: 'MOZ', MG: 'MDG', SN: 'SEN', ML: 'MLI', BF: 'BFA', NE: 'NER', TD: 'TCD', SD: 'SDN', SS: 'SSD', ER: 'ERI', SO: 'SOM', ZW: 'ZWE', ZM: 'ZMB', MW: 'MWI', BW: 'BWA', NA: 'NAM', CA: 'CAN', MX: 'MEX', GT: 'GTM', CU: 'CUB', DO: 'DOM', HT: 'HTI', JM: 'JAM', PA: 'PAN', CR: 'CRI', CO: 'COL', VE: 'VEN', EC: 'ECU', PE: 'PER', BO: 'BOL', PY: 'PRY', UY: 'URY', AR: 'ARG', CL: 'CHL', BR: 'BRA', GY: 'GUY', SR: 'SUR', KZ: 'KAZ', UZ: 'UZB', TM: 'TKM', KG: 'KGZ', TJ: 'TJK', AF: 'AFG', AM: 'ARM', AZ: 'AZE', GE: 'GEO', MD: 'MDA', FJ: 'FJI', PG: 'PNG', SB: 'SLB' };
+function flagEmoji(c) { return /^[A-Z]{2}$/.test(c) ? String.fromCodePoint(0x1F1E6 + c.charCodeAt(0) - 65, 0x1F1E6 + c.charCodeAt(1) - 65) : ''; }
+function flagTag(c) { return c ? flagEmoji(c) + ' ' : ''; } // the flag goes on the left of the name
+function codeTag(c) { return c ? ' (' + (CC3[c] || c) + ')' : ''; }
+function scoreDocId() { return (typeof piUser !== 'undefined' && piUser && piUser.username) ? 'pi:' + piUser.username : myId; }
+function tryServerRetryBest() {
+  // Boot-time retry of a best that could not be sent last time, via the
+  // server path: the server accepts it only if a server-finalized game with
+  // exactly this score exists for this user. Falls back to the old direct
+  // submission when the server path is unavailable.
+  try {
+    const pend = pendingBest();
+    const mine = loadHighScores().find(e => e.name === piUser.username);
+    const best = Math.max(pend && pend.name === piUser.username ? Math.floor(pend.score) : 0, mine ? Math.floor(mine.score) : 0);
+    if (!(best > 0)) return;
+    gameApi({ action: 'retry', score: best, country: myCountry || '' }).then(j => {
+      try { localStorage.removeItem('snakePendingBest'); } catch (e) {}
+      if (j && typeof j.best === 'number') healLocalFromServer(piUser.username, Math.floor(j.best));
+      if (j && Array.isArray(j.rows)) { boardRowsCache = j.rows; drawBoard(j.rows); }
+    }).catch(() => { try { submitScore(); } catch (e) {} });
+  } catch (e) { try { submitScore(); } catch (e2) {} }
+}
+function submitScore() { return; /* BOOST TEST stub: no writes */
+  if (scoreViaServer) return; // the server path is handling this game's best
+  const col = scoresCol();
+  if (!col || !myId || !fbDb) return;
+  if (demoMode) return; // the backdrop demo (named "You") must never be submitted
+  if (!(typeof piUser !== 'undefined' && piUser && piUser.username) && !nameEntered) return; // no name entered -> not recorded on the shared board
+  try {
+    const mine = player ? loadHighScores().find(e => e.name === player.name) : null;
+    let best = mine ? Math.floor(mine.score) : (player ? Math.floor(player.score) : 0);
+    let name = String((player && player.name) || '???').slice(0, 24);
+    const pend = pendingBest();
+    const signedName = (typeof piUser !== 'undefined' && piUser && piUser.username) ? piUser.username : null;
+    if (pend && pend.score > best && pend.name === (signedName || name)) { best = Math.floor(pend.score); name = String(pend.name || name).slice(0, 24); }
+    if (signedName) name = signedName; // the score row always carries the verified Pi username
+    if (best <= 0) return;
+    try { localStorage.setItem('snakePendingBest', JSON.stringify({ name, score: best })); } catch (e) {}
+    const ref = col.doc(scoreDocId());
+    const legacyRef = scoreDocId() !== myId ? col.doc(myId) : null; // pre-unification doc, keyed by the app-scoped uid
+    fbDb.runTransaction(tx => {
+      const reads = legacyRef ? Promise.all([tx.get(ref), tx.get(legacyRef)]) : tx.get(ref).then(s => [s, null]);
+      return reads.then(([snap, legacySnap]) => {
+        const refScore = snap.exists && typeof snap.data().score === 'number' ? snap.data().score : 0;
+        let cur = refScore;
+        if (legacySnap && legacySnap.exists && typeof legacySnap.data().score === 'number') cur = Math.max(cur, legacySnap.data().score);
+        const target = Math.max(cur, best); // never lower the best already held, including the legacy doc's
+        const curCountry = snap.exists ? String(snap.data().country || '') : '';
+        if (refScore < target) tx.set(ref, { name, score: target, country: myCountry || curCountry, t: Date.now() });
+        else if (myCountry && myCountry !== curCountry) tx.set(ref, { name, score: refScore, country: myCountry, t: Date.now() }); // backfill/refresh the country even without a new best
+        return target;
+      });
+    }).then(held => {
+      try { localStorage.removeItem('snakePendingBest'); } catch (e) {}
+      if (typeof held === 'number') { healLocalFromServer(name, Math.floor(held)); maybeUpdateBoard(name, Math.floor(held)); }
+      renderGlobalScores();
+    }).catch(() => { /* pending stays in localStorage and is retried later */ });
+  } catch (e) {}
+}
+// The shared board is kept as ONE summary document (snakeScores/_board_top50)
+// holding the current top-50 rows, so showing the board costs a single read
+// instead of one read per player row. A player's own game refreshes the
+// summary when their best (or country) changes the board; a daily rebuild
+// from the full score collection repairs any drift.
+const BOARD_DOC_ID = '_board_top50';
+const BOARD_SIZE = 50;
+let boardRowsCache = null;
+function boardMerge(rows) {
+  const byName = new Map(); // one row per name: keep the highest score (older per-app rows may still exist)
+  (rows || []).forEach(r => {
+    if (!r || typeof r.score !== 'number') return;
+    const row = { id: String(r.id || ''), name: String(r.name || '???'), score: r.score, country: String(r.country || '') };
+    const e = byName.get(row.name);
+    if (!e) { byName.set(row.name, row); return; }
+    if (row.score > e.score) { row.country = row.country || e.country; byName.set(row.name, row); }
+    else if (!e.country && row.country) e.country = row.country; // the country may sit on a lower per-app row — carry it onto the kept row
+  });
+  return [...byName.values()].sort((a, b) => b.score - a.score).slice(0, BOARD_SIZE);
+}
+function boardUpsert(rows, me) {
+  const list = (rows || []).filter(r => r && typeof r.score === 'number').map(r => ({ id: String(r.id || ''), name: String(r.name || '???'), score: r.score, country: String(r.country || '') }));
+  const ix = list.findIndex(r => r.id === me.id);
+  if (ix >= 0) list[ix] = { id: me.id, name: me.name, score: Math.max(list[ix].score, me.score), country: me.country || list[ix].country || '' };
+  else list.push({ id: me.id, name: me.name, score: me.score, country: me.country || '' });
+  return boardMerge(list);
+}
+function boardNeedsUpdate(rows, me) {
+  if (!rows) return true;
+  const own = rows.find(r => r.id === me.id || r.name === me.name);
+  if (own) return own.score < me.score || (!!me.country && own.country !== me.country);
+  if (rows.length < BOARD_SIZE) return true;
+  return me.score > rows[rows.length - 1].score;
+}
+function maybeUpdateBoard(name, heldScore) {
+  try {
+    const col = scoresCol();
+    if (!col || !fbDb || demoMode) return;
+    const me = { id: scoreDocId(), name: String(name || '???').slice(0, 24), score: Math.floor(heldScore || 0), country: myCountry || '' };
+    if (me.score <= 0) return;
+    const run = rows => {
+      if (!boardNeedsUpdate(rows, me)) return;
+      const ref = col.doc(BOARD_DOC_ID);
+      fbDb.runTransaction(tx => tx.get(ref).then(snap => {
+        if (!snap.exists) return null; // the summary is created by the daily rebuild; never create a partial one here
+        const cur = snap.data() && Array.isArray(snap.data().rows) ? snap.data().rows : [];
+        const next = boardUpsert(cur, me);
+        tx.set(ref, { rows: next, updatedAt: Date.now() });
+        return next;
+      })).then(next => { if (Array.isArray(next)) { boardRowsCache = next; drawBoard(next); } }).catch(() => {});
+    };
+    if (boardRowsCache) run(boardRowsCache);
+    else col.doc(BOARD_DOC_ID).get().then(snap => run(snap.exists && snap.data() ? snap.data().rows : null)).catch(() => {});
+  } catch (e) {}
+}
+function drawBoard(rows) {
+  if (!rows || !rows.length) return;
+  const own = rows.find(r => r.id === myId || r.id === scoreDocId());
+  if (own) healLocalFromServer(own.name, Math.floor(own.score));
+  const el = document.getElementById('hsList'); if (!el) return;
+  const t = document.getElementById('hsTitle'); if (t) t.textContent = T('hsAll');
+  el.innerHTML = rows.slice(0, BOARD_SIZE).map((r, i) => `<div class="${(r.id === myId || r.id === scoreDocId()) ? 'me' : ''}">${i + 1}. ${flagTag(r.country)}${esc(r.name)}${codeTag(r.country)}　${Math.floor(r.score)}</div>`).join('');
+}
+function renderGlobalScores() {
+  const col = scoresCol();
+  if (!col) return;
+  col.doc(BOARD_DOC_ID).get().then(snap => {
+    if (snap.exists && snap.data() && Array.isArray(snap.data().rows)) { boardRowsCache = snap.data().rows; drawBoard(boardRowsCache); }
+    else renderGlobalScoresFallback();
+  }).catch(() => renderGlobalScoresFallback());
+}
+function renderGlobalScoresFallback() {
+  // Used only while the summary document does not exist yet: the old
+  // per-player query (BOARD_SIZE reads).
+  const col = scoresCol();
+  if (!col) return;
+  col.orderBy('score', 'desc').limit(BOARD_SIZE).get().then(snap => {
+    const rows = [];
+    snap.forEach(d => { const v = d.data(); if (v && typeof v.score === 'number') rows.push({ id: d.id, name: String(v.name || '???'), score: v.score, country: String(v.country || '') }); });
+    boardRowsCache = boardMerge(rows);
+    drawBoard(boardRowsCache);
+  }).catch(() => {});
+}
+
+// ---------------- screens ----------------
+const startScr = document.getElementById('startScr'), overScr = document.getElementById('overScr');
+let startBoostMode = false; // one-game Always Boost, set by the paid button
+const TEST_BOOST = true; // BOOST TEST build: always boost, always on
+// Daily usage counting (GA cannot see Pi Browser play): one record per game
+// start in the snakePlays collection — JST date, player key, name, country.
+// Daily players = distinct player keys for that date; plays = record count.
+// Per-game final score (2026-12-05): the same record gets the score written
+// in at game over (field s), so no extra record is created.
+let lastPlayRef = null; // Promise<DocumentReference> for this game's snakePlays record
+// ---- stage-2 server score path (v103) ----
+// Scores and play records are written by our own server (/api/game), which
+// verifies the Pi sign-in itself and stamps the game start; the client only
+// reports the final score for the game the server started. If the server
+// path fails (not configured yet, network, ...), the old direct writes are
+// used as a fallback so a game is never lost during the transition.
+const GAME_API = (location.hostname === 'snake-app-pi.pages.dev' ? '' : 'https://snake-app-pi.pages.dev') + '/api/game';
+let piAccessToken = null; // memory only, same handling as the session token
+let serverPlayPromise = null; // Promise<playId|null> for this game, when the server path is active
+let scoreViaServer = false;   // this game's best is handled by the server path (submitScore must not also run)
+async function piTokenFresh() {
+  if (piAccessToken) return piAccessToken;
+  try { const a = await Pi.authenticate(['username'], onIncompletePaymentFound); piAccessToken = a.accessToken || null; } catch (e) {}
+  return piAccessToken;
+}
+async function gameApi(payload) {
+  const send = tok => fetch(GAME_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...payload, accessToken: tok }) });
+  let tok = await piTokenFresh();
+  if (!tok) throw new Error('no pi token');
+  let r = await send(tok);
+  if (r.status === 401) { // token expired mid-session: re-authenticate once
+    piAccessToken = null;
+    tok = await piTokenFresh();
+    if (tok) r = await send(tok);
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || ('game api ' + r.status)); e.status = r.status; throw e; }
+  return j;
+}
+function recordPlay() { return; /* BOOST TEST stub: no writes */
+  try {
+    if (typeof piUser !== 'undefined' && piUser && piUser.username) {
+      serverPlayPromise = gameApi({ action: 'start', country: myCountry || '' }).then(j => (j && j.playId) || null).catch(() => null);
+      return;
+    }
+    if (!fbDb || !myId) return;
+    const d = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); // JST date
+    const p = myId;
+    lastPlayRef = fbDb.collection('snakePlays').add({ p, n: String((player && player.name) || '').slice(0, 24), d, t: Date.now(), c: myCountry || '', ip: myIp || '' });
+    lastPlayRef.catch(() => {});
+  } catch (e) {}
+}
+function recordFinalScore() { return; /* BOOST TEST stub: no writes */
+  try {
+    if (!player) return;
+    const s = Math.floor(player.score); // capture now: player is replaced by the demo snake afterwards
+    if (serverPlayPromise) {
+      scoreViaServer = true; // set synchronously: gameOver calls submitScore() right after this
+      const pr = serverPlayPromise; serverPlayPromise = null;
+      pr.then(pid => {
+        if (!pid) { scoreViaServer = false; try { submitScore(); } catch (e) {} return; }
+        gameApi({ action: 'score', playId: pid, score: s, country: myCountry || '' }).then(j => {
+          try { localStorage.removeItem('snakePendingBest'); } catch (e) {}
+          if (j && typeof j.best === 'number') healLocalFromServer(piUser.username, Math.floor(j.best));
+          if (j && Array.isArray(j.rows)) { boardRowsCache = j.rows; drawBoard(j.rows); }
+        }).catch(() => { scoreViaServer = false; try { submitScore(); } catch (e) {} });
+      }).catch(() => { scoreViaServer = false; });
+      return;
+    }
+    if (!lastPlayRef) return;
+    const pr = lastPlayRef; lastPlayRef = null;
+    pr.then(ref => { try { ref.update({ s }).catch(() => {}); } catch (e) {} }).catch(() => {});
+  } catch (e) {}
+}
+function startGame() {
+  const enteredName = document.getElementById('nameIn').value.trim();
+  nameEntered = !!enteredName;
+  const name = enteredName || T('you');
+  try { localStorage.setItem('snakeName', name); } catch (e) {}
+  spawnWorld(name);
+  recordPlay(); // daily usage counting: one record per game start
+  if (player) player.alwaysBoost = startBoostMode || TEST_BOOST;
+  if (player) player.graceUntil = performance.now() + 4000; // spawn protection: cannot die for the first 4 s
+  startBoostMode = false; // the unlock lasts for this one game only
+  boostBtn.classList.toggle('on', !!(player && player.alwaysBoost));
+  bgmStart();
+  demoMode = false;
+  running = true;
+  publishNow();
+  startScr.classList.add('hidden'); overScr.classList.add('hidden');
+  syncVerTag();
+  syncScopeUi();
+}
+function gameOver() {
+  running = false;
+  syncScopeUi();
+  boostBtn.classList.remove('on');
+  document.getElementById('overStats').textContent = T('finalLen') + Math.floor(player.score);
+  setTimeout(() => overScr.classList.remove('hidden'), 650); // show the screen first: scoring must never block it
+  try { recordHighScore(); } catch (e) {}
+  try { recordFinalScore(); } catch (e) {}
+  try { awardTickets(Math.floor(player.score)); } catch (e) {}
+  try { submitScore(); renderGlobalScores(); } catch (e) {}
+}
+document.getElementById('playBtn').addEventListener('click', startGame);
+// "Play again" goes back to the top screen (not a direct restart), so the
+// player chooses again each time — including the paid Always Boost button.
+function backToTop() {
+  overScr.classList.add('hidden');
+  reshowLastErr();
+  checkForUpdate();
+  demoMode = true;
+  spawnWorld(T('you')); // backdrop demo behind the start screen, same as at page load
+  startScr.classList.remove('hidden');
+  syncVerTag();
+  syncScopeUi();
+  publishNow();
+}
+document.getElementById('againBtn').addEventListener('click', backToTop);
+document.getElementById('nameIn').addEventListener('keydown', e => { if (e.key === 'Enter') startGame(); });
+try { const n = localStorage.getItem('snakeName'); if (n) document.getElementById('nameIn').value = n; } catch (e) {}
+document.querySelectorAll('.bgmbtn').forEach(b => b.addEventListener('click', toggleBgm));
+document.querySelectorAll('.langbtn').forEach(b => b.addEventListener('click', () => {
+  if (!STR[b.dataset.lang]) return;
+  LANG = b.dataset.lang;
+  try { localStorage.setItem('snakeLang', LANG); } catch (e) {}
+  applyLang();
+}));
+applyLang();
+reshowLastErr();
+/* BOOST TEST build: no Pi sign-in — lift the gate and play as guest. */
+document.getElementById('pi-gate').classList.add('hidden');
+document.getElementById('verTag').textContent = 'BOOST TEST (v' + BUILD_V + ')';
+document.getElementById('verTagStart').textContent = 'Snake Park Pi v' + BUILD_V;
+function syncVerTag() { // the fixed tag would overlap the start screen's own text, so there it hides and the in-flow copy shows instead
+  document.getElementById('verTag').style.display = document.getElementById('startScr').classList.contains('hidden') ? 'block' : 'none';
+}
+syncVerTag();
+let updateCheckedAt = 0;
+async function checkForUpdate() { // a page left open in Pi Browser never picks up a new build by itself: check on return to the top screen and reload if newer (never mid-game)
+  const now = Date.now();
+  if (now - updateCheckedAt < 60000) return;
+  updateCheckedAt = now;
+  try {
+    const r = await fetch(location.pathname + '?uv=' + now, { cache: 'no-store' });
+    if (!r.ok) return;
+    const t = await r.text();
+    const m = t.match(/BUILD_V = (\d+)/);
+    if (m && +m[1] !== BUILD_V) location.reload();
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !document.getElementById('startScr').classList.contains('hidden')) checkForUpdate();
+});
+setTimeout(() => { if (!document.getElementById('startScr').classList.contains('hidden')) checkForUpdate(); }, 3000); // also check once shortly after load: a stale cached page must not sit on the top screen forever
+if (location.hostname !== 'snake-app-pi.pages.dev') {
+  document.getElementById('boostPlayBtn').style.display = 'none';
+  document.getElementById('payMsg').style.display = 'none';
+}
+// mainnetLink stays hidden until SnakeMoco's Pi Browser (PiNet) URL is assigned at listing approval (Akira, 2026-11-29).
+
+// ---------------- Pi Network sign-in (Pi Browser build) ----------------
+// App Studio flow: Pi.init -> Pi.authenticate(["username"]) -> exchange the
+// accessToken exactly ONCE with App Studio. Only the exchange response's
+// uid/username are trusted as identity (never the authenticate result).
+// sessionToken is kept in memory only. This build is Pi-Browser-only: the
+// gate lifts on success; on failure/timeout it stays up with guidance.
+let piUser = null, piSessionToken = null;
+function piSetStatus(t) { const el = document.getElementById('piStatus'); if (el) el.textContent = t; }
+function onIncompletePaymentFound(payment) {
+  // Finish a payment that was interrupted earlier, if it has a transaction id.
+  try {
+    const paymentId = payment && payment.identifier;
+    const txid = payment && payment.transaction && payment.transaction.txid;
+    if (paymentId && txid) postJson('/api/complete', { paymentId, txid }).catch(() => {});
+  } catch (e) {}
+}
+async function postJson(path, obj) {
+  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) });
+  if (!r.ok) {
+    let detail = '';
+    try { const b = await r.json(); if (b && b.status) detail = ' (pi status ' + b.status + (b.detail ? ': ' + String(b.detail).slice(0, 120) : '') + ')'; else if (b && b.error) detail = ' (' + b.error + ')'; } catch (e) {}
+    throw new Error(path + ' ' + r.status + detail);
+  }
+  return r.json().catch(() => ({}));
+}
+// ---------------- Always Boost: 0.1 Pi for one game (plus a free test link) ----------------
+function startBoostGame() { startBoostMode = true; startGame(); }
+document.getElementById('boostPlayBtn').addEventListener('click', () => {
+  const msg = document.getElementById('payMsg');
+  if (!window.Pi || typeof Pi.createPayment !== 'function') { msg.textContent = T('payNg'); return; }
+  msg.textContent = T('payWait');
+  try {
+    Pi.createPayment({ amount: 0.1, memo: 'Snake Park: Always Boost (one game)', metadata: { feature: 'always_boost_one_game' } }, {
+      onReadyForServerApproval: async paymentId => { try { await postJson('/api/approve', { paymentId }); } catch (e) { showErr('approve: ' + e.message); } },
+      onReadyForServerCompletion: async (paymentId, txid) => {
+        try { await postJson('/api/complete', { paymentId, txid }); msg.textContent = ''; startBoostGame(); }
+        catch (e) { msg.textContent = T('payNg'); showErr('complete: ' + e.message); }
+      },
+      onCancel: () => { msg.textContent = T('payNg'); },
+      onError: err => { msg.textContent = T('payNg'); showErr('payment: ' + (err && err.message)); }
+    });
+  } catch (e) { msg.textContent = T('payNg'); showErr('createPayment: ' + e.message); }
+});
+async function piBoot() {
+  const gate = document.getElementById('pi-gate');
+  // Opened outside Pi Browser (e.g. Safari): sign-in can never complete
+  // there, so show the guidance immediately instead of after the 60 s
+  // watchdog. The normal flow continues untouched; the hint never blocks.
+  if (!/PiBrowser/i.test(navigator.userAgent || '')) {
+    const hint = document.getElementById('piHint');
+    if (hint) { hint.innerHTML = esc(T('piHint')) + '<br><a href="https://snakeparkmocovs3958.pinet.com" style="color:#7ab8ff">snakeparkmocovs3958.pinet.com</a>'; hint.classList.remove('hidden'); }
+  }
+  let done = false;
+  const fail = () => { if (done) return; done = true; const el = document.getElementById('piStatus'); if (el) el.innerHTML = esc(T('piNg')) + '<br><a href="https://snakeparkmocovs3958.pinet.com" style="color:#7ab8ff">snakeparkmocovs3958.pinet.com</a>'; startSync(); };
+  const watchdog = setTimeout(fail, 60000); // authenticate/exchange may never answer (e.g. opened outside Pi Browser)
+  try {
+    if (!window.Pi || typeof Pi.init !== 'function' || typeof Pi.authenticate !== 'function') { clearTimeout(watchdog); fail(); return; }
+    piSetStatus(T('piStep1'));
+    await Pi.init({ version: '2.0' });
+    piSetStatus(T('piStep2'));
+    const auth = await Pi.authenticate(['username', 'payments'], onIncompletePaymentFound);
+    piSetStatus(T('piStep3'));
+    // Identity check: the Production (console) app verifies the token with
+    // Pi itself via our own /api/auth; the testnet App Studio app keeps the
+    // App Studio exchange (its tokens are issued for that app, not this one).
+    const exchangeUrl = location.hostname === 'snake-app-pi.pages.dev'
+      ? '/api/auth'
+      : 'https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login';
+    const res = await fetch(exchangeUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken: auth.accessToken })
+    });
+    if (!res.ok) throw new Error('exchange ' + res.status);
+    const data = await res.json();
+    if (!data || !data.user || !data.user.uid) throw new Error('bad exchange response');
+    done = true; clearTimeout(watchdog);
+    piSessionToken = data.sessionToken || null; // memory only, never stored
+    piAccessToken = auth.accessToken || null; // memory only; used by the stage-2 server score path
+    piUser = { uid: data.user.uid, username: data.user.username }; // identity ONLY from App Studio
+    myId = 'pi:' + piUser.uid;
+    try { localStorage.setItem('snakePlayerId', myId); localStorage.setItem('snakeName', piUser.username); } catch (e) {}
+    const ni = document.getElementById('nameIn');
+    if (ni && piUser.username) { ni.value = piUser.username; ni.readOnly = true; }
+    if (gate) gate.classList.add('hidden');
+    startSync();
+    loadSkinRemote();
+    setTimeout(() => { try { if (piUser && piUser.username) tryServerRetryBest(); else submitScore(); } catch (e) {} }, 1500); // retry a best score that failed to send last time
+  } catch (e) { clearTimeout(watchdog); fail(); }
+}
+
+// ---------------- diagnostics + game-over watchdog ----------------
+function showErr(msg) {
+  const el = document.getElementById('errLine');
+  if (el) { el.style.display = 'block'; el.textContent = 'ERR: ' + msg; }
+  try { localStorage.setItem('snakeLastErr', String(msg).slice(0, 300)); localStorage.setItem('snakeLastErrAt', String(Date.now())); } catch (e) {}
+}
+function reshowLastErr() { // the wallet sheet covers the game while paying, so re-show a recent payment error after the player comes back
+  try {
+    const at = +(localStorage.getItem('snakeLastErrAt') || 0);
+    const msg = localStorage.getItem('snakeLastErr') || '';
+    if (msg && Date.now() - at < 10 * 60 * 1000) {
+      const el = document.getElementById('errLine');
+      if (el) { el.style.display = 'block'; el.textContent = 'ERR: ' + msg; }
+    }
+    localStorage.removeItem('snakeLastErr'); localStorage.removeItem('snakeLastErrAt');
+  } catch (e) {}
+}
+function forceOverlay() {
+  try { document.getElementById('overStats').textContent = T('finalLen') + Math.floor(player.score); } catch (e) {}
+  try { renderHighScores(); } catch (e) {}
+  overScr.classList.remove('hidden');
+}
+window.addEventListener('error', e => showErr(e.message || 'unknown'));
+window.addEventListener('unhandledrejection', e => showErr((e.reason && e.reason.message) || 'promise'));
+let deadAt = 0;
+setInterval(() => {
+  if (player && !player.alive) {
+    if (!deadAt) deadAt = Date.now();
+    if (Date.now() - deadAt > 1500 && overScr.classList.contains('hidden')) forceOverlay(); // watchdog: the game-over screen must appear
+  } else deadAt = 0;
+}, 500);
+spawnWorld(T('you')); // backdrop demo behind the start screen
+</script>
+</body>
+</html>
